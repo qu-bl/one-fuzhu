@@ -13,18 +13,18 @@
     },
     {
       "name": "context-map.json",
-      "version": "12.0.4",
-      "sha256": "be11a1617d1fd224d6df836e15fdde7e0826c220e5c87f24edd7339fbd8e60b5"
+      "version": "2026.11.29.2212",
+      "sha256": "047014bf5194147b0b12a59fe00a6d16138f07e14d4e8a6e9faf55ea2e824274"
     },
     {
       "name": "examples.json",
-      "version": "12.0.4",
-      "sha256": "50610a0fff16394ce083b84afce09b26b58c73c36d2aad28d8dff8de3ae9ae24"
+      "version": "2026.11.29.2212",
+      "sha256": "334bfba890f96614128e6cb023018dd52cd72c405fb842113420dbfd64137198"
     },
     {
       "name": "generation-profile.json",
-      "version": "12.0.4",
-      "sha256": "9df24a7f0eba93e9cbe995cba0a65229bc3b216927d3cdc5b8acba6dd24c76b3"
+      "version": "2026.11.29.2210",
+      "sha256": "2362dbc3890be8b8e180b05e50fe397b62e3eaf855731c1f321602a7f32af325"
     },
     {
       "name": "guidance.json",
@@ -41,6 +41,5 @@
       "version": "2026.09.28.1600",
       "sha256": "14798d74df7cd728de67d7d03126a0c92b0d4621bf802cfc3e57c717c73e0895"
     }
-  ],
-  "contractVersion": "12.0.5"
+  ]
 }

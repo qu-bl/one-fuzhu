@@ -1,5 +1,5 @@
 {
-  "contractVersion": "12.0.5",
+  "contractVersion": "12.0.6",
   "sourceOfTruth": "one-fuzhu published schema-v3 contract; HarmonyOS is the behavior baseline",
   "builder": {
     "projectNameMax": 40,
@@ -1131,6 +1131,16 @@
         "offsetY",
         "wake",
         "unlocked"
+      ],
+      "device.dock": [
+        "x",
+        "y",
+        "width",
+        "height",
+        "canvasWidth",
+        "canvasHeight",
+        "density",
+        "isVisible"
       ]
     },
     "fieldTypes": {
@@ -1221,7 +1231,15 @@
       "device.wallpaper.offsetX": "number",
       "device.wallpaper.offsetY": "number",
       "device.wallpaper.wake": "trigger",
-      "device.wallpaper.unlocked": "trigger"
+      "device.wallpaper.unlocked": "trigger",
+      "device.dock.x": "number",
+      "device.dock.y": "number",
+      "device.dock.width": "number",
+      "device.dock.height": "number",
+      "device.dock.canvasWidth": "number",
+      "device.dock.canvasHeight": "number",
+      "device.dock.density": "number",
+      "device.dock.isVisible": "boolean"
     },
     "availability": {
       "device.ambientLight.normalized": [
@@ -1261,6 +1279,30 @@
       ],
       "device.wallpaper.unlocked": [
         "android"
+      ],
+      "device.dock.x": [
+        "macos"
+      ],
+      "device.dock.y": [
+        "macos"
+      ],
+      "device.dock.width": [
+        "macos"
+      ],
+      "device.dock.height": [
+        "macos"
+      ],
+      "device.dock.canvasWidth": [
+        "macos"
+      ],
+      "device.dock.canvasHeight": [
+        "macos"
+      ],
+      "device.dock.density": [
+        "macos"
+      ],
+      "device.dock.isVisible": [
+        "macos"
       ]
     },
     "placeholderValues": {
@@ -1782,7 +1824,60 @@
       },
       "device.wallpaper.unlocked": {
         "delivery": "event"
+      },
+      "device.dock.x": {
+        "delivery": "state",
+        "unit": "logicalPixel"
+      },
+      "device.dock.y": {
+        "delivery": "state",
+        "unit": "logicalPixel"
+      },
+      "device.dock.width": {
+        "delivery": "state",
+        "unit": "logicalPixel"
+      },
+      "device.dock.height": {
+        "delivery": "state",
+        "unit": "logicalPixel"
+      },
+      "device.dock.canvasWidth": {
+        "delivery": "state",
+        "unit": "logicalPixel"
+      },
+      "device.dock.canvasHeight": {
+        "delivery": "state",
+        "unit": "logicalPixel"
+      },
+      "device.dock.density": {
+        "delivery": "state"
+      },
+      "device.dock.isVisible": {
+        "delivery": "state"
       }
+    },
+    "dockLayout": {
+      "runtimeID": "dock",
+      "scope": "activeDockRuntime",
+      "source": "userCalibrated",
+      "coordinateOrigin": "canvasTopLeft",
+      "coordinateUnit": "logicalPixel",
+      "rectFields": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "canvasFields": [
+        "canvasWidth",
+        "canvasHeight"
+      ],
+      "densityMeaning": "screenBackingScaleFactor",
+      "isVisibleMeaning": "animationHostPlaying",
+      "automaticDockMeasurement": false,
+      "writable": false,
+      "riveBinding": "explicitDeclaredToRiveBindingsOrJavaScript",
+      "layoutScale": "Geometry is in logical screen points; scripts must convert if their Rive layout uses a nondefault scale."
     }
   },
   "script": {

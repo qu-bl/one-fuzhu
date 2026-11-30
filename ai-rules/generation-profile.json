@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contractVersion": "12.0.5",
+  "contractVersion": "12.0.6",
   "purpose": "模型生成前使用的精简索引；最终结果仍由宿主使用完整契约和 JSON Schema 校验。",
   "manifest": {
     "required": [
@@ -1824,7 +1824,7 @@
     "requiresDeclaredDomain": true,
     "requestMaxBytes": 1048576,
     "responseMaxBytes": 1048576,
-    "transferMaxBytes": 67108864,
+    "transferMaxBytes": 2147483648,
     "streamMaxBytes": 16777216,
     "redirectModes": [
       "error",
@@ -1973,7 +1973,15 @@
       "device.wallpaper.offsetX": "number",
       "device.wallpaper.offsetY": "number",
       "device.wallpaper.wake": "trigger",
-      "device.wallpaper.unlocked": "trigger"
+      "device.wallpaper.unlocked": "trigger",
+      "device.dock.x": "number",
+      "device.dock.y": "number",
+      "device.dock.width": "number",
+      "device.dock.height": "number",
+      "device.dock.canvasWidth": "number",
+      "device.dock.canvasHeight": "number",
+      "device.dock.density": "number",
+      "device.dock.isVisible": "boolean"
     },
     "writablePublicPaths": [
       "app.theme.brand"
@@ -2406,6 +2414,36 @@
       },
       "device.wallpaper.unlocked": {
         "delivery": "event"
+      },
+      "device.dock.x": {
+        "delivery": "state",
+        "unit": "logicalPixel"
+      },
+      "device.dock.y": {
+        "delivery": "state",
+        "unit": "logicalPixel"
+      },
+      "device.dock.width": {
+        "delivery": "state",
+        "unit": "logicalPixel"
+      },
+      "device.dock.height": {
+        "delivery": "state",
+        "unit": "logicalPixel"
+      },
+      "device.dock.canvasWidth": {
+        "delivery": "state",
+        "unit": "logicalPixel"
+      },
+      "device.dock.canvasHeight": {
+        "delivery": "state",
+        "unit": "logicalPixel"
+      },
+      "device.dock.density": {
+        "delivery": "state"
+      },
+      "device.dock.isVisible": {
+        "delivery": "state"
       }
     }
   }

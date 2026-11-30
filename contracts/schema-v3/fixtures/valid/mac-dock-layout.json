@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "com.example.dock-layout",
+  "version": "1.0.0",
+  "name": "程序坞布局",
+  "author": "示例作者",
+  "preview": "preview.avif",
+  "rive": {
+    "file": "main.riv",
+    "artboard": "Artboard",
+    "stateMachine": "State Machine 2",
+    "viewModel": "Test",
+    "instance": "default",
+    "layout": { "fit": "layout", "alignment": "center" }
+  },
+  "values": [],
+  "capabilities": { "observe": ["device.dock.*"], "trigger": [] },
+  "bindings": [
+    {
+      "id": "DockWidth",
+      "qu": "device.dock.width",
+      "quType": "number",
+      "rive": ["Number"],
+      "riveType": "number",
+      "direction": "toRive",
+      "mode": "latest",
+      "required": true
+    }
+  ],
+  "assets": { "audio": [] },
+  "ui": []
+}
