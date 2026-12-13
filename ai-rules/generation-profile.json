@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contractVersion": "12.0.6",
+  "contractVersion": "12.0.7",
   "purpose": "模型生成前使用的精简索引；最终结果仍由宿主使用完整契约和 JSON Schema 校验。",
   "manifest": {
     "required": [
@@ -21,8 +21,25 @@
       "description",
       "javascript",
       "$schema",
-      "license"
+      "license",
+      "localization"
     ],
+    "localization": {
+      "tagPattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$",
+      "fallback": "preferred languages in order: exact, script (including zh-TW/HK/MO → zh-Hant), language, defaultLocale, original field",
+      "keys": [
+        "name",
+        "description",
+        "ui.<setId>.title",
+        "ui.<setId>.<componentId>[.<childId>...].{label,description,text,placeholder,options.<index>.label}",
+        "strings.<alphanumeric.path>"
+      ],
+      "readOnly": {
+        "package.locale": "selected language tag",
+        "package.i18n.<path>": "resolved strings.<path>, default language required"
+      },
+      "builder": "kind=localization, source=manifest JSON, locale=language to add or refresh; returns document as authored JSON text. Missing UI translations warn and fall back."
+    },
     "license": {
       "fields": [
         "copyright",

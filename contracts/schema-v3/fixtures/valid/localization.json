@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 3,
+  "id": "com.example.languages",
+  "version": "1.0.0",
+  "name": "时钟",
+  "author": "示例作者",
+  "preview": "preview.avif",
+  "rive": {
+    "file": "main.riv",
+    "artboard": "Artboard",
+    "stateMachine": "State Machine 2",
+    "viewModel": "Test",
+    "instance": "default",
+    "layout": {
+      "fit": "layout",
+      "alignment": "center"
+    }
+  },
+  "values": [],
+  "capabilities": {
+    "observe": [],
+    "trigger": []
+  },
+  "bindings": [
+    {
+      "id": "Greeting",
+      "qu": "package.i18n.greeting",
+      "quType": "string",
+      "rive": [
+        "Greeting"
+      ],
+      "riveType": "string",
+      "direction": "toRive",
+      "mode": "latest",
+      "required": true
+    }
+  ],
+  "assets": {
+    "audio": []
+  },
+  "ui": [],
+  "description": "本地时钟",
+  "localization": {
+    "defaultLocale": "zh-Hans",
+    "translations": {
+      "zh-Hans": {
+        "name": "时钟",
+        "description": "本地时钟",
+        "strings.greeting": "你好"
+      },
+      "en": {
+        "name": "Clock",
+        "description": "Local clock",
+        "strings.greeting": "Hello"
+      }
+    }
+  }
+}

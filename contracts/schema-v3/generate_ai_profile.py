@@ -22,6 +22,7 @@ def build_profile():
         "manifest": {
             "required": manifest["required"],
             "optional": manifest["optional"],
+            "localization": manifest["localization"],
             "license": {"fields": manifest["nested"]["license"], **manifest["validation"]["license"], "textPattern": manifest["validation"]["patterns"]["licenseText"]},
             "fixedFiles": manifest["validation"]["fixedFiles"],
             "preview": manifest["validation"]["preview"],

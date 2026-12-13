@@ -7,6 +7,37 @@ const text=v=>typeof v==='string'&&v.trim().length>0;
 const at=(o,p)=>p.split('.').reduce((v,k)=>v?.[k],o);
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 
+
+// Only display fields participate. Never translate data defaults, paths, IDs or option values.
+function translationSlots(m) {
+  const slots=new Map();
+  function slot(o,field,key) {
+    if(object(o)&&typeof o[field]==='string')slots.set(key,{o,field});
+  }
+  slot(m,'name','name');
+  slot(m,'description','description');
+  function walk(items,prefix) {
+    for(const item of list(items))if(object(item)&&text(item.id)) {
+      const path=prefix+'.'+item.id;
+      for(const field of ['label','description','text','placeholder']) {
+        const key=path+'.'+field;
+        slot(item,field,key);
+        slot(item.bindings?.[field],'fallback',slots.has(key)?key+'.fallback':key);
+      }
+      list(item.options).forEach((option,i)=>slot(option,'label',path+'.options.'+i+'.label'));
+      list(item.bindings?.options?.fallback).forEach((option,i)=>
+        slot(option,'label',path+'.options.'+(item.options?'fallback.':'')+i+'.label'));
+      walk(item.children,path);
+    }
+  }
+  for(const set of list(m.ui))if(object(set)){
+    const path='ui.'+set.id;
+    slot(set,'title',path+'.title');
+    walk(set.components,path);
+  }
+  return slots;
+}
+
 function run(input, c) {
   const errors=[], warnings=[], waiting=[];
   let document=null, uiSets=null;
@@ -146,6 +177,63 @@ function run(input, c) {
       components(set.components,set,context,`${p}.components`,0,context==='resourcePackage'?packageIDs:new Set(),allValues);
     }
   }
+  function localization(m,template) {
+    const tag=new RegExp(c.manifest.localization.tagPattern);
+    if(template&&!own(m,'localization'))m.localization={defaultLocale:input.defaultLocale||'zh-Hans',translations:{}};
+    const l=m.localization;
+    if(!object(l)||!tag.test(l.defaultLocale)||!object(l.translations)) {
+      add('localization','需要 defaultLocale 和 translations');return;
+    }
+    const tables=l.translations, slots=translationSlots(m);
+    if(template) {
+      if(!text(input.locale)||!tag.test(input.locale)){add('locale','请输入语言标签，例如 en 或 zh-Hant');return;}
+      tables[l.defaultLocale]??={};
+      tables[input.locale]??={};
+    }
+    const base=tables[l.defaultLocale];
+    if(!object(base)){add('localization.defaultLocale','缺少默认语言表');return;}
+    const keys=new Set(slots.keys()), seen=new Set();
+    for(const [lang,table] of Object.entries(tables)) {
+      const path='localization.translations.'+lang;
+      if(!tag.test(lang)||seen.has(lang.toLowerCase())||!object(table)){add(path,'语言标签重复或语言表无效');continue;}
+      seen.add(lang.toLowerCase());
+      for(const [key,value] of Object.entries(table)) {
+        if(typeof value!=='string'){add(path+'.'+key,'译文需要字符串');continue;}
+        if(key.startsWith('strings.')) {
+          if(!/^strings\.[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*$/.test(key)||!text(base[key]))add(path+'.'+key,'自定义文案需要有效路径和默认译文');
+          else keys.add(key);
+        } else if(!slots.has(key))warn(path+'.'+key,'未找到对应文案');
+        const slot=slots.get(key);
+        const limit=key==='name'?c.manifest.validation.limits.nameMax:key==='description'?c.manifest.validation.limits.descriptionMax:
+          /\.(label|description)(\.fallback)?$/.test(key)&&key.startsWith('ui.')?c.ui.validation.limits.labelMax:0;
+        if(slot?.field==='text'&&slot.o.type==='button'&&slot.o.action==='emit'&&value.length>c.manifest.validation.limits.packageActionTextMax)
+          add(path+'.'+key,'按钮文字超过上限');
+        if(limit&&Array.from(value).length>limit)add(path+'.'+key,'译文超长');
+      }
+    }
+    if(errors.length)return;
+    for(const [lang,table] of Object.entries(tables)) {
+      const missing=[];
+      for(const key of keys) {
+        const slot=slots.get(key);
+        if(template&&!own(table,key))table[key]=lang===l.defaultLocale&&slot?slot.o[slot.field]:'';
+        if(!text(table[key])&&(!slot||text(slot.o[slot.field])||text(base[key])))missing.push(key);
+      }
+      if(missing.length)warn('localization.'+lang,'缺少 '+missing.length+' 条译文，将使用回退文案：'+missing.slice(0,5).join(', '));
+    }
+    if(template)return;
+    const selected=own(tables,input.selectedLocale)?input.selectedLocale:l.defaultLocale;
+    const table=tables[selected];
+    const publish=(path,defaultValue)=>m.values.push({path,type:'string',defaultValue,writable:false});
+    publish('package.locale',selected);
+    for(const key of keys) {
+      const translated=text(table[key])?table[key]:base[key];
+      if(!text(translated))continue;
+      const slot=slots.get(key);
+      if(slot)slot.o[slot.field]=translated;
+      else publish('package.i18n.'+key.slice(8),translated);
+    }
+  }
   function manifest(source) {
     let m;try{m=JSON.parse(source);}catch(e){add('resource-package.json',`JSON 解析失败：${e.message}`);return null;}
     // Validate root without components, then report each concrete component branch separately.
@@ -164,6 +252,7 @@ function run(input, c) {
       const n=m.rive[key];if(!text(n)||n.length>mv.limits.riveNameMax||/[\/\0]/.test(n))add(`rive.${key}`,'Rive 名称无效');
     }
     if(list(m.bindings).length&&!text(m.rive?.viewModel))add('rive.viewModel','存在绑定时必须指定 View Model');
+    if(own(m,'localization')&&Array.isArray(m.values))localization(m,false);
     const values=new Map();for(const [i,item] of list(m.values).entries())if(object(item)){if(values.has(item.path))add(`values[${i}].path`,'重复字段');values.set(item.path,item);}
     ui(m.ui,'resourcePackage',values);
     const observe=list(m.capabilities?.observe),trigger=list(m.capabilities?.trigger);
@@ -247,7 +336,15 @@ function run(input, c) {
     return metadata;
   }
   let metadata=null;
-  if(input.kind==='manifest')document=manifest(input.source);
+  if(input.kind==='localization') {
+    try {
+      const m=JSON.parse(input.source);
+      if(!object(m)||!text(m.name))add('resource-package.json','请先填写有效的资源包清单和名称');
+      else localization(m,true);
+      if(!errors.length)document=JSON.stringify(m,null,2);
+    } catch(e){add('resource-package.json',e.message);}
+  }
+  else if(input.kind==='manifest')document=manifest(input.source);
   else if(input.kind==='applicationScript')metadata=script(input.source,'applicationScript');
   else if(input.kind==='packageScript')script(input.source,'packageScript');
   else if(input.kind==='package') {

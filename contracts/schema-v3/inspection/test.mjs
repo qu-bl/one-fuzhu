@@ -317,3 +317,63 @@ for(const context of ['resourcePackage','applicationScript']) {
   assert.equal(result.uiSets[0].components[0].children.find(node=>node.type==='input').description,'动态说明的默认内容');
 }
 console.log('PASS optional descriptions for all UI types: omitted/empty/blank/text, both contexts, nested dialogs and dynamic fallbacks');
+
+{
+ const source=fs.readFileSync(new URL('fixtures/valid/localization.json',root),'utf8');
+ const run=(m,selectedLocale='en')=>inspect({kind:'manifest',source:JSON.stringify(m),selectedLocale});
+ for(const platform of ['ios','macos','android','harmony']) {
+   const result=inspect({kind:'manifest',source,platform,selectedLocale:'en'});
+   assert.deepEqual(result.errors,[]);
+   assert.deepEqual(result.warnings,[]);
+   assert.equal(result.document.name,'Clock');
+   assert.deepEqual(result.document.values,[
+     {path:'package.locale',type:'string',defaultValue:'en',writable:false},
+     {path:'package.i18n.greeting',type:'string',defaultValue:'Hello',writable:false}
+   ]);
+ }
+ const sample=JSON.parse(source);
+ assert.equal(run(sample,'fr').document.name,'时钟');
+ assert.equal(run(minimal).document.values.length,0);
+ assert.ok(run({...sample,values:[{path:'package.locale',type:'string',writable:true}]}).errors.length);
+ assert.ok(run({...sample,bindings:[{...sample.bindings[0],direction:'fromRive'}]}).errors.length);
+ assert.ok(run({...sample,localization:{defaultLocale:'de',translations:{en:{}}}}).errors.length);
+ const template=(source,locale)=>inspect({kind:'localization',source,locale});
+ const dialog=fs.readFileSync(new URL('fixtures/valid/dialog-slots.json',root),'utf8');
+ assert.ok(template(dialog,'../x').errors.length);
+ const edited=JSON.parse(template(dialog,'en').document);
+ const t=edited.localization.translations;
+ const heading='ui.dialogSlots.dialogExample.heading.text';
+ assert.equal(t['zh-Hans'][heading],'任意标题组件');
+ t.en[heading]='Title';
+ t.en['ui.dialogSlots.dialogExample.customAction.text']='Continue';
+ delete t['zh-Hans'].name;
+ delete t.en.name;
+ const preview=run(edited);
+ assert.deepEqual(preview.errors,[]);
+ assert.ok(preview.warnings.length);
+ assert.equal(preview.document.name,edited.name);
+ const children=preview.document.ui[0].components[0].children;
+ assert.equal(children[0].text,'Title');
+ assert.equal(children[2].text,'Continue');
+ assert.deepEqual(children[1].bindings.value,edited.ui[0].components[0].children[1].bindings.value);
+ const refreshed=JSON.parse(template(JSON.stringify(edited),'fr').document);
+ assert.equal(refreshed.localization.translations.en[heading],'Title');
+ assert.equal(refreshed.localization.translations.fr[heading],'');
+ assert.deepEqual(refreshed.values,edited.values);
+ assert.deepEqual(refreshed.ui,edited.ui);
+ assert.deepEqual(JSON.parse(template(JSON.stringify(refreshed),'fr').document),refreshed);
+ const dynamic=JSON.parse(template(fs.readFileSync(new URL('fixtures/valid/ui-bindings-all.json',root),'utf8'),'en').document);
+ const en=dynamic.localization.translations.en;
+ const label=Object.keys(en).find(k=>k.endsWith('.label.fallback'));
+ const option=Object.keys(en).find(k=>k.endsWith('.options.0.label'));
+ assert.ok(label&&option);
+ en[label]='Translated fallback';
+ en[option]='Translated option';
+ const uiResult=run(dynamic);
+ assert.deepEqual(uiResult.errors,[]);
+ assert.ok(JSON.stringify(uiResult.document.ui).includes('Translated fallback'));
+ assert.ok(JSON.stringify(uiResult.document.ui).includes('Translated option'));
+ t.en['ui.dialogSlots.dialogExample.customAction.text']='x'.repeat(65);
+ assert.ok(run(edited,'zh-Hans').errors.some(x=>x.includes('按钮文字超过上限')));
+ console.log('PASS localized catalogs, read-only QVMI, binding, dialog, fallback, template and legacy manifests');
+}

@@ -36,6 +36,16 @@ AI 生成请求还必须携带宿主实际加载的契约版本和哈希；与�
 
 云端规则规定可接受的声明和公开能力；原生层仍执行解压、Rive 绘制、音频、传感器、网络传输与权限请求。鸿蒙网络传输器在取得云端契约前使用启动安全限额，加载后切换为契约限额。[平台差异](DIFFERENCES.md)记录不能仅靠字段清单消除的能力和取值差异。
 
+## 12.0.7：资源包多语言
+
+[示例清单](fixtures/valid/localization.json) 保持 schemaVersion 3。制作台「多语言」输入 en、zh-Hant 等语言标签，生成或补齐清单中的 localization.translations。首次源语言预设 zh-Hans，其他源语言请同步修改 defaultLocale 与对应表名。生成不会更新已填译文。原始清单及所有语言一起导出，不打包当前设备解析后的临时字段。
+
+各端按用户语言偏好依次匹配完整标签、脚本和基础语言（台湾、香港、澳门优先繁体中文），不命中时使用 defaultLocale。单条译文空白或缺失时使用默认译文，再回退原文。未声明 localization 的包不注入任何字段。资源包清单、列表、卡片展示都无需联网翻译。
+
+- name、description、ui.<集合ID>.title 及 ui.<集合ID>.<控件ID链>.label、description、text、placeholder、options.0.label 等用于显示，子项 ID 用点分隔。选项下标从零开始，重排后须核对译文。动态绑定优先，模板只处理静态文案与显示回退值。两者同时存在时用 label.fallback 等键单独翻译回退值。
+- strings.greeting 等自定义文案必须有默认语言译文。启用后每个运行实例都会得到只读字符串 package.locale 与 package.i18n.greeting，按普通 QVMI 读取，或用 toRive 绑定到 Rive 字符串属性。不要在 values 重复定义。不会自动翻译脚本字面量或 Rive 画板中的固定文本。
+- 制作台和新版运行时使用 12.0.7 及以上的共享检查器。旧客户端加载新规则但未传入语言时使用包默认语言。
+
 ## 12.0.6：Mac 程序坞运行布局
 
 新增只读能力组 `device.dock`，仅在 Mac 的程序坞运行位置提供。`x`、`y`、`width`、`height`

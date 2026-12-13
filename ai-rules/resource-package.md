@@ -25,3 +25,5 @@ Rive 高级操作先读取 `script.rive`：以当前播放器或独立对象的 
 
 所有 UI 组件的 `description` 都是可选的用户可见辅助说明。没有帮助文案时省略；
 不要为按钮、文字、布局或其他控件自动补充用途注释。空字符串和仅空白字符串不展示说明。
+
+可选 localization 使用 defaultLocale 和 translations（语言标签 → 文案键值表）。制作台可生成模板。按系统偏好匹配，缺项回退默认语言、原文。name、description、ui.<集合ID>.<控件ID>.label 等只改显示。自定义 strings.greeting 须提供默认译文。只读字符串 package.locale 和 package.i18n.greeting 供 JS 读取或 toRive，勿重复声明。旧包无需添加。

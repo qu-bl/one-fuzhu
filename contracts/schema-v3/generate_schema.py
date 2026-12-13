@@ -210,6 +210,14 @@ audio = obj({"id": string, "file": {"type": "string", "pattern": MV["patterns"][
 schema = obj({
     "$schema": string,
     "schemaVersion": {"const": 3},
+    "localization": obj({
+        "defaultLocale": {"type": "string", "pattern": CONTRACT["manifest"]["localization"]["tagPattern"]},
+        "translations": {
+            "type": "object", "minProperties": 1,
+            "propertyNames": {"pattern": CONTRACT["manifest"]["localization"]["tagPattern"]},
+            "additionalProperties": {"type": "object", "additionalProperties": string}
+        }
+    }, ["defaultLocale", "translations"], extra=False),
     "id": {"type": "string", "pattern": MV["patterns"]["id"]},
     "version": {"type": "string", "pattern": MV["patterns"]["version"]},
     "name": {"type": "string", "minLength": 1, "maxLength": MV["limits"]["nameMax"]},
