@@ -234,6 +234,49 @@ function run(input, c) {
       else publish('package.i18n.'+key.slice(8),translated);
     }
   }
+  // Expand only opted-in outputs. They belong to the session, never to the global capability list.
+  function sessionOutputs(m,observe) {
+    const rules=c.qvmi.sessionOutputs, fields=new Map();
+    if(!rules||!observe.some(p=>typeof p==='string'&&p.startsWith('session.')))return fields;
+    const groups=rules.groups, defaults={
+      'session.package':{id:m.id,name:m.name,author:m.author,version:m.version,description:m.description,schemaVersion:m.schemaVersion,copyright:m.license?.copyright,license:m.license?.text},
+      'session.files':{maxFiles:c.resources.privateFileCount,maxBytes:c.resources.privateFileTotalBytes,
+        remainingBytes:c.resources.privateFileTotalBytes,chunkBytes:c.resources.privateFileChunkBytes},
+      'session.storage':{maxBytes:c.script.storage.totalMaxBytes,valueMaxBytes:c.script.storage.valueMaxBytes}
+    };
+    const addGroup=(group,types,initial={})=>{
+      for(const [name,type] of Object.entries(types)) {
+        const path=group+'.'+name;
+        const neutral={number:0,string:'',boolean:false,color:'#00000000',enum:''}[type];
+        fields.set(path,{path,type,writable:false,...(['trigger','enum'].includes(type)?{}:{defaultValue:own(initial,name)?initial[name]??neutral:neutral})});
+      }
+    };
+    for(const [group,types] of Object.entries(groups))addGroup(group,types,defaults[group]);
+    if(input.platform==='harmony')addGroup('session.rive',rules.harmonyRive);
+    for(const asset of list(m.assets?.audio))if(asset?.usage==='music'&&text(asset.id))
+      addGroup('session.tracks.'+asset.id,groups['session.audio'],{id:asset.id});
+    const keyed=p=>p.startsWith('session.saved.')||p.startsWith('session.response.');
+    for(const b of list(m.bindings))if(typeof b?.qu==='string'&&keyed(b.qu)){
+      const prefix=b.qu.startsWith('session.saved.')?'session.saved':'session.response';
+      const key=b.qu.slice(prefix.length+1);
+      if(!observe.includes(b.qu)||key.endsWith('.')||!new RegExp(c.script.storage.keyPattern).test(key)||!rules.saved.types.includes(b.quType)){
+        add(b.qu,'须按键名明确订阅，并指定可绑定的标量类型');continue;
+      }
+      if(!fields.has(b.qu))addGroup(prefix,{[key]:b.quType});
+    }
+    const requested=new Set();
+    for(const p of observe)if(typeof p==='string'&&p.startsWith('session.')){
+      if(keyed(p)&&!fields.has(p)) {add(p,'需要明确的键名和同名绑定');continue;}
+      const matches=p.endsWith('.*')?[...fields.keys()].filter(k=>k.startsWith(p.slice(0,-1))&&!keyed(k)):fields.has(p)?[p]:[];
+      if(!matches.length)add('capabilities.observe','未提供 '+p);
+      for(const path of matches)requested.add(path);
+    }
+    const selected=new Map();
+    for(const path of requested)selected.set(path,fields.get(path));
+    // Older clients must never expose dummy zeroes when fetching newer rules.
+    if(input.sessionOutputs===true&&Array.isArray(m.values))m.values.push(...selected.values());
+    return selected;
+  }
   function manifest(source) {
     let m;try{m=JSON.parse(source);}catch(e){add('resource-package.json',`JSON 解析失败：${e.message}`);return null;}
     // Validate root without components, then report each concrete component branch separately.
@@ -254,15 +297,25 @@ function run(input, c) {
     if(list(m.bindings).length&&!text(m.rive?.viewModel))add('rive.viewModel','存在绑定时必须指定 View Model');
     if(own(m,'localization')&&Array.isArray(m.values))localization(m,false);
     const values=new Map();for(const [i,item] of list(m.values).entries())if(object(item)){if(values.has(item.path))add(`values[${i}].path`,'重复字段');values.set(item.path,item);}
-    ui(m.ui,'resourcePackage',values);
     const observe=list(m.capabilities?.observe),trigger=list(m.capabilities?.trigger);
     unique(observe,'capabilities.observe');unique(trigger,'capabilities.trigger');unique(list(m.javascript?.networkDomains),'javascript.networkDomains');
-    for(const path of [...observe,...trigger])pattern(path,'qvmiPath','capabilities');
+    const session=sessionOutputs(m,observe);
+    for(const [path,field] of session)values.set(path,field);
+    ui(m.ui,'resourcePackage',values);
+    for(const path of observe)if(typeof path!=='string'||!path.startsWith('session.'))pattern(path,'qvmiPath','capabilities');
+    for(const path of trigger){
+      pattern(path,'qvmiPath','capabilities');
+      if(typeof path==='string'&&path.startsWith('session.'))add('capabilities.trigger','运行实例字段只允许订阅');
+    }
     for(const path of trigger)if(typeof path==='string'&&mv.forbiddenTriggerPrefixes.some(p=>path.startsWith(p)))add('capabilities.trigger','网络和存储必须通过独立接口调用');
     unique(list(m.bindings).map(x=>x?.id),'bindings.id');
     for(const [i,b] of list(m.bindings).entries())if(object(b)) {
       const p=`bindings[${i}]`,r=mv.binding;
-      pattern(b.id,'identifier',`${p}.id`);pattern(b.qu,'qvmiPath',`${p}.qu`);
+      if(typeof b.qu==='string'&&b.qu.startsWith('session.')){
+        const field=session.get(b.qu);
+        if(!field||field.type!==b.quType)add(p,'运行实例字段未订阅或类型不匹配');
+      }
+      pattern(b.id,'identifier',`${p}.id`);if(!session.has(b.qu))pattern(b.qu,'qvmiPath',`${p}.qu`);
       const image=b.quType==='resource'&&list(r.resourceTargetTypes??['image']).includes(b.riveType);
       if(!image&&b.quType!=='object'&&b.quType!==b.riveType)add(p,'QVMI 与 Rive 类型不匹配');
       if(['font','blob'].includes(b.riveType)&&!list(input.riveWritableResourceTypes).includes(b.riveType))add(`${p}.riveType`,'当前客户端未提供该资源属性的官方写入接口');

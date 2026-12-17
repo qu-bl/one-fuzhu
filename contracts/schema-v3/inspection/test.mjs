@@ -377,3 +377,71 @@ console.log('PASS optional descriptions for all UI types: omitted/empty/blank/te
  assert.ok(run(edited,'zh-Hans').errors.some(x=>x.includes('按钮文字超过上限')));
  console.log('PASS localized catalogs, read-only QVMI, binding, dialog, fallback, template and legacy manifests');
 }
+
+{
+ const source=JSON.stringify({...minimal,preview:'preview.avif',
+  javascript:{entry:'main.js',networkDomains:[]},
+  capabilities:{observe:['system.battery.isPowerSaving'],trigger:['runtime.audio.state','runtime.audio.seek']}});
+ const script=`defineResourcePackage({async activate(qu){
+   qu.files.write("sample", new Uint8Array([1]));
+   qu.files.append("sample", new Uint8Array([2]));
+   qu.files.list();
+   qu.files.read("sample", 1, 1);
+   qu.files.remove("sample");
+   const status=qu.viewModel.boolean("system.battery.isPowerSaving");
+   const audio="sample";
+   const state=await qu.viewModel.trigger("runtime.audio.state").fire({audio});
+   if(state.loaded) await qu.viewModel.trigger("runtime.audio.seek").fire({audio,positionMs:0});
+ }});`;
+ const result=inspect({kind:'package',source,script,hasRive:true,hasPreview:true});
+ assert.deepEqual(result.errors,[]);
+ assert.deepEqual(result.warnings,[]);
+ assert.deepEqual(result.waiting,[]);
+ console.log('PASS host primitives in package authoring and inspection');
+}
+
+{
+ const groups=c.qvmi.sessionOutputs.groups;
+ const sample={...minimal,preview:'preview.avif',rive:{...minimal.rive,viewModel:'Test',instance:'default'},
+  assets:{audio:[{id:'intro-loop',file:'assets/intro.mp3',usage:'music',volume:1,loop:false},
+                 {id:'click',file:'assets/click.wav',usage:'effect',volume:1,loop:false}]}};
+ const binding=(qu,type,i=0)=>({id:'Field'+i,qu,quType:type,rive:['Field'+i],riveType:type,
+   direction:'toRive',mode:'latest',required:true});
+ const run=(observe,bindings,platform='macos',sessionOutputs=true)=>inspect({kind:'manifest',platform,
+  sessionOutputs,source:JSON.stringify({...sample,capabilities:{observe,trigger:[]},bindings})});
+ const shared=Object.entries(groups).flatMap(([group,fields])=>Object.entries(fields).map(([name,type])=>[group+'.'+name,type]));
+ for(const platform of ['ios','macos','android','harmony']){
+   const fields=[...shared,...Object.entries(groups['session.audio']).map(([k,v])=>['session.tracks.intro-loop.'+k,v]),
+    ['session.saved.score','number'],['session.response.displayName','string']];
+   if(platform==='harmony') fields.push(...Object.entries(c.qvmi.sessionOutputs.harmonyRive).map(([k,v])=>['session.rive.'+k,v]));
+   const result=run(['session.*','session.saved.score','session.response.displayName'],fields.map(([k,v],i)=>binding(k,v,i)),platform);
+   assert.deepEqual(result.errors,[],platform+' '+JSON.stringify(result.errors));
+   assert.deepEqual(result.warnings,[]);
+   assert.equal(result.document.values.length,fields.length);
+   for(const [path,type] of fields) {
+     const v=result.document.values.find(v=>v.path===path);
+     assert.ok(v&&v.type===type&&!v.writable,path);
+     if(type==='trigger')assert.ok(!('defaultValue' in v));
+   }
+   assert.equal(result.document.values.find(v=>v.path==='session.package.name').defaultValue,sample.name);
+   assert.equal(result.document.values.find(v=>v.path==='session.files.maxBytes').defaultValue,c.resources.privateFileTotalBytes);
+ }
+ for (const [path,type] of Object.entries(c.qvmi.fieldTypes)) {
+   const result=run([path],[binding(path,type)]);
+   assert.deepEqual(result.errors,[],path+' '+JSON.stringify(result.errors));
+ }
+ const key='session.audio.progress',b=binding(key,'number');
+ assert.equal(run([key],[b]).document.values.length,1);
+ assert.equal(run([key],[b],'ios',false).document.values.length,0);
+ assert.equal(run([],[]).document.values.length,0);
+ const inherited='session.response.constructor';
+ assert.equal(run([inherited],[binding(inherited,'string')]).document.values[0].defaultValue,'');
+ assert.ok(inspect({kind:'manifest',platform:'macos',sessionOutputs:true,source:JSON.stringify({
+   ...sample,capabilities:{observe:[],trigger:['session.audio.completed']}})}).errors.length);
+ for(const invalid of [run([],[b]),run([key],[binding(key,'string')]),run([key],[{...b,direction:'twoWay'}]),
+  run(['session.tracks.click.playing'],[]),run(['session.audio.unknown'],[]),
+  run(['session.saved.*'],[]),run(['session.*'],[binding('session.response.secret','string')]),
+  run(['session.saved.count.'],[binding('session.saved.count.','number')]),
+  run(['session.saved.count'],[binding('session.saved.count','resource')])])assert.ok(invalid.errors.length);
+ console.log('PASS session outputs, declared public field types, opt-in, isolation and legacy client behavior');
+}

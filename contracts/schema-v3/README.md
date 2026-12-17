@@ -36,6 +36,46 @@ AI 生成请求还必须携带宿主实际加载的契约版本和哈希；与�
 
 云端规则规定可接受的声明和公开能力；原生层仍执行解压、Rive 绘制、音频、传感器、网络传输与权限请求。鸿蒙网络传输器在取得云端契约前使用启动安全限额，加载后切换为契约限额。[平台差异](DIFFERENCES.md)记录不能仅靠字段清单消除的能力和取值差异。
 
+## 12.0.8 通用宿主能力
+
+沿用 schemaVersion 3。旧资源包无需修改。使用下列新增接口前，设备需要同时具备对应的客户端实现和 12.0.8 或更高版本的共享规则。
+
+- `qu.files` 按资源包或应用脚本的身份隔离二进制文件。文件名须匹配 `^[a-z0-9][a-z0-9._-]{0,95}$`，不接受路径。用户主动选择外部文件仍用 `pickFile`。JSON 数据仍用 `qu.storage`。
+- `write(name, bytes)` 覆盖，`append(name, bytes)` 追加，均可新建并返回文件总字节数。`read(name, offset = 0, length = 262144)` 从指定字节偏移读到请求长度或文件末尾。读写类型为 `Uint8Array`。单次最多 256 KiB，每个所有者最多 128 个文件、共 64 MiB。建议分块处理大文件，避免在逐帧回调中读写。
+- `list()` 按名称返回 `[{name, size}]`，大小以字节计。`remove(name)` 返回是否删除了文件。
+- 在 `capabilities.observe` 声明 `system.battery.isPowerSaving`，通过 `qu.viewModel.boolean("system.battery.isPowerSaving")` 读取或监听系统省电状态。资源包自行决定如何响应。
+- 在 `capabilities.trigger` 声明所需的 `runtime.audio.state` 和 `runtime.audio.seek`，沿用现有音乐的音频标识及访问权限。这两个操作不用于短音效。状态查询返回 `{loaded, playing, positionMs, durationMs}`。跳转接受已加载音乐时长内的非负整数毫秒值，成功返回表示播放器已接受请求。
+
+```js
+const state = await qu.viewModel.trigger("runtime.audio.state").fire({ audio });
+if (state.loaded && state.durationMs >= 1000) {
+  await qu.viewModel.trigger("runtime.audio.seek").fire({ audio, positionMs: 1000 });
+}
+```
+
+### 资源包直接绑定 Rive
+
+在 `rive` 中指定视图模型和实例。将下面的字段合入资源包清单，保留原有的订阅和操作声明。示例使用 `RiveThreePaths` 中 Test 的 Boolean 和 Number，实际制作时替换为自己的 Rive 属性路径。播放仍由原有音频接口控制，状态会自动送入 Rive，无需 JS 轮询或转发。
+
+```json
+{
+  "capabilities": {
+    "observe": ["session.audio.playing", "session.audio.progress"],
+    "trigger": []
+  },
+  "bindings": [
+    {"id":"Playing","qu":"session.audio.playing","quType":"boolean","rive":["Boolean"],"riveType":"boolean","direction":"toRive","mode":"latest","required":true},
+    {"id":"Progress","qu":"session.audio.progress","quType":"number","rive":["Number"],"riveType":"number","direction":"toRive","mode":"latest","required":true}
+  ]
+}
+```
+
+- `session.audio` 跟随本实例最近成功播放或继续播放的音乐。暂停保留位置，停止后回到上一条已加载的音乐，无剩余音轨时复位。音效不会抢占当前音乐。下载资源只标记 `downloaded`，不公开临时地址。
+- `positionMs`、`durationMs` 使用毫秒。`progress` 取值 0 到 1，时长未知时为 0。`completed` 是自然结束触发器，暂停、手动停止和循环不会触发。多轨可分别订阅 `session.tracks.<音乐ID>.playing` 等同名字段。
+- `session.package`、`session.rive`、`session.files`、`session.storage` 和 `session.network` 提供当前实例的元数据、运行状态、用量和事件。路径、类型和平台差异见 `contract.json` 中的 `qvmi.sessionOutputs`。上述字段只读，使用 `capabilities.observe` 和 `toRive`，不要重复写入 `values` 或 `capabilities.trigger`。
+- `session.saved.level` 读取本包存档键 `level`。`session.response.label` 读取最近完成的 HTTP 请求所返回 JSON 对象的顶层键 `label`。两类都必须写出完整键名并提供同名绑定，通配符不会包含它们。键名遵循存档键规则且不能以点号结尾。支持 number、boolean、string、color 和 enum。缺值或类型不匹配时回到零、假、空串或透明色，枚举保留上一次选择。颜色可用 #RRGGBB 或 #AARRGGBB。
+- 订阅不会发起网络请求，也不会写回存档。HTTP 的 `ok` 表示请求传输成功，业务结果请再看 `status`。文件内容、完整响应和请求头不会自动发布。设备和系统数据继续使用原有公开路径，按平台实际能力提供。
+
 ## 12.0.7：资源包多语言
 
 [示例清单](fixtures/valid/localization.json) 保持 schemaVersion 3。制作台「多语言」输入 en、zh-Hant 等语言标签，生成或补齐清单中的 localization.translations。首次源语言预设 zh-Hans，其他源语言请同步修改 defaultLocale 与对应表名。生成不会更新已填译文。原始清单及所有语言一起导出，不打包当前设备解析后的临时字段。

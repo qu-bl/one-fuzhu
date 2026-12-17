@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contractVersion": "12.0.7",
+  "contractVersion": "12.0.8",
   "purpose": "模型生成前使用的精简索引；最终结果仍由宿主使用完整契约和 JSON Schema 校验。",
   "manifest": {
     "required": [
@@ -708,7 +708,12 @@
       "rive.load",
       "rive.font.set",
       "rive.instance.call",
-      "rive.instance.observe"
+      "rive.instance.observe",
+      "files.list",
+      "files.write",
+      "files.append",
+      "files.read",
+      "files.remove"
     ],
     "riveInstanceReferences": {
       "root": "qu.rive.viewModelInstance()",
@@ -1760,7 +1765,24 @@
         "type",
         "listener"
       ],
-      "ui.close": []
+      "ui.close": [],
+      "files.list": [],
+      "files.write": [
+        "name",
+        "bytes"
+      ],
+      "files.append": [
+        "name",
+        "bytes"
+      ],
+      "files.read": [
+        "name",
+        "offset",
+        "length"
+      ],
+      "files.remove": [
+        "name"
+      ]
     },
     "operationOptionFields": {
       "network.request": [
@@ -1834,6 +1856,18 @@
         "applicationScript": "onStart",
         "resourcePackage": "activate"
       }
+    },
+    "files": {
+      "scope": "scriptStorageOwner",
+      "namePattern": "^[a-z0-9][a-z0-9._-]{0,95}$",
+      "encoding": "Uint8Array",
+      "listResult": "Array<{name:string,size:number}>",
+      "readDefaults": "offset=0,length=resources.privateFileChunkBytes; short read at EOF",
+      "writeResult": "write replaces, append extends; both return new byte length",
+      "removeResult": "boolean",
+      "privateFileChunkBytes": 262144,
+      "privateFileTotalBytes": 67108864,
+      "privateFileCount": 128
     }
   },
   "network": {
@@ -1895,6 +1929,169 @@
     "defaultResponseType": "text"
   },
   "qvmi": {
+    "triggers": {
+      "runtime.log.info": [
+        "message"
+      ],
+      "runtime.log.warn": [
+        "message"
+      ],
+      "runtime.log.error": [
+        "message"
+      ],
+      "runtime.notification.publish": [
+        "id",
+        "title",
+        "body"
+      ],
+      "runtime.notification.cancel": [
+        "id"
+      ],
+      "runtime.alarm.schedule": [
+        "id",
+        "fireAt",
+        "title",
+        "body"
+      ],
+      "runtime.alarm.cancel": [
+        "id"
+      ],
+      "runtime.audio.play": [
+        "audio",
+        "policy",
+        "volume"
+      ],
+      "runtime.audio.pause": [
+        "audio"
+      ],
+      "runtime.audio.stop": [
+        "audio"
+      ],
+      "runtime.audio.setVolume": [
+        "audio",
+        "volume"
+      ],
+      "runtime.audio.state": [
+        "audio"
+      ],
+      "runtime.audio.seek": [
+        "audio",
+        "positionMs"
+      ]
+    },
+    "sessionOutputs": {
+      "scope": "package runtime only; opt in via capabilities.observe; read-only, toRive only; never add to values",
+      "groups": {
+        "session.audio": {
+          "id": "string",
+          "loaded": "boolean",
+          "playing": "boolean",
+          "positionMs": "number",
+          "durationMs": "number",
+          "progress": "number",
+          "loop": "boolean",
+          "volume": "number",
+          "downloaded": "boolean",
+          "completed": "trigger"
+        },
+        "session.rive": {
+          "ready": "boolean",
+          "error": "string",
+          "artboard": "string",
+          "stateMachine": "string",
+          "viewModel": "string",
+          "instanceKind": "string",
+          "instance": "string"
+        },
+        "session.package": {
+          "id": "string",
+          "version": "string",
+          "name": "string",
+          "author": "string",
+          "description": "string",
+          "schemaVersion": "number",
+          "runtimeId": "string",
+          "copyright": "string",
+          "license": "string"
+        },
+        "session.files": {
+          "count": "number",
+          "totalBytes": "number",
+          "remainingBytes": "number",
+          "maxFiles": "number",
+          "maxBytes": "number",
+          "chunkBytes": "number",
+          "lastName": "string",
+          "lastSize": "number",
+          "changed": "trigger"
+        },
+        "session.storage": {
+          "keyCount": "number",
+          "totalBytes": "number",
+          "maxBytes": "number",
+          "valueMaxBytes": "number",
+          "changed": "trigger"
+        },
+        "session.network": {
+          "status": "number",
+          "byteLength": "number",
+          "ok": "boolean",
+          "completed": "trigger",
+          "socketEvent": "string",
+          "socketBinary": "boolean",
+          "socketCode": "number",
+          "socketChanged": "trigger"
+        }
+      },
+      "track": "session.tracks.<assets.audio music id>.<session.audio field>; latest successfully started music is session.audio; stop selects previous loaded track or resets; downloads expose downloaded=true and empty id; effects excluded",
+      "progress": "positionMs/durationMs clamped to 0..1; 0 if unknown; updates during playback only; completed fires once per natural end, not on pause, stop or loop",
+      "saved": {
+        "path": "session.saved.<exact storage key>",
+        "types": [
+          "number",
+          "boolean",
+          "string",
+          "color",
+          "enum"
+        ],
+        "policy": "Explicit observe AND typed toRive binding only, no wildcard or write-back. Missing or incompatible values use neutral defaults; absent enum retains prior Rive selection. Color #RRGGBB or #AARRGGBB."
+      },
+      "events": [
+        "session.files.changed",
+        "session.storage.changed",
+        "session.audio.completed",
+        "session.network.completed",
+        "session.network.socketChanged"
+      ],
+      "response": {
+        "path": "session.response.<exact top-level key>",
+        "types": [
+          "number",
+          "boolean",
+          "string",
+          "color",
+          "enum"
+        ],
+        "policy": "Explicitly selected scalar JSON response properties on this session only. Last completed HTTP operation wins. No wildcard, headers, credentials, full response, raw bytes or automatic network request. ok means transport succeeded. Inspect status for HTTP success."
+      },
+      "harmonyRive": {
+        "file": "string",
+        "active": "boolean",
+        "fit": "string",
+        "alignment": "string",
+        "layoutScaleFactor": "number",
+        "frameRate": "string",
+        "renderer": "string",
+        "runtimeVersion": "string",
+        "viewportWidth": "number",
+        "viewportHeight": "number"
+      }
+    },
+    "audioPlayback": {
+      "usage": "music",
+      "state": "{loaded:boolean, playing:boolean, positionMs:number, durationMs:number}",
+      "seek": "nonnegative integer milliseconds up to duration; resolves true when accepted, not when completed"
+    },
     "lifecycle": {
       "allFieldsRuntimeOnly": true,
       "fieldExistsWhileOwnerActive": true,
@@ -1998,7 +2195,8 @@
       "device.dock.canvasWidth": "number",
       "device.dock.canvasHeight": "number",
       "device.dock.density": "number",
-      "device.dock.isVisible": "boolean"
+      "device.dock.isVisible": "boolean",
+      "system.battery.isPowerSaving": "boolean"
     },
     "writablePublicPaths": [
       "app.theme.brand"
@@ -2460,6 +2658,9 @@
         "delivery": "state"
       },
       "device.dock.isVisible": {
+        "delivery": "state"
+      },
+      "system.battery.isPowerSaving": {
         "delivery": "state"
       }
     }

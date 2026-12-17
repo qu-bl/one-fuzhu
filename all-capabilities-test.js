@@ -55,6 +55,7 @@ const PUBLIC_FIELDS = {
   "system.deviceInfo.bootCount": "number",
   "system.deviceInfo.deviceColor": "string",
   "system.battery.level": "number",
+  "system.battery.isPowerSaving": "boolean",
   "system.battery.isCharging": "boolean",
   "device.motion.accelerationX": "number",
   "device.motion.accelerationY": "number",
@@ -228,7 +229,7 @@ function declareUI() {
       { id: 'dlg_slider', type: 'slider', label: '数值', min: 0, max: 100, step: 1, bindings: { value: binding('number') } },
       { id: 'dlg_choice', type: 'choice', label: '多选', options: ['甲', '乙', '丙'].map(v => ({ label: v, value: v })), bindings: { value: binding('list') } },
       { id: 'dlg_file', type: 'button', label: '选择文件', action: 'pickFile', maxBytes: 1048576, bindings: { value: binding('resource') } }
-    ] }
+    ].map(control => group(control.label, [{...control, id: control.id + '_value'}], { id: control.id })) }
   ]);
 }
 function refresh() {
@@ -308,6 +309,16 @@ function restore() {
   return '已恢复数据（资源令牌与 QVMI 字段本身不持久化）';
 }
 async function resources() {
+  await check('文件/分块读写', () => {
+    const name = 'probe-' + Date.now() + '.bin';
+    if (api.files.list().some(item => item.name === name)) throw new Error('文件已存在');
+    api.files.write(name, new Uint8Array([0, 127]));
+    try {
+      api.files.append(name, new Uint8Array([128, 255]));
+      assert(api.files.list().some(item => item.name === name && item.size === 4), '文件大小错误');
+      assertData(Array.from(api.files.read(name, 1, 2)), [127, 128], '分块回读错误');
+    } finally { api.files.remove(name); }
+  });
   await check('资源/token', () => api.resources.token(requireValue('resourceId')));
   for (const method of ['readText', 'readJson', 'readBinary']) {
     await check('资源/' + method, () => {
@@ -330,6 +341,7 @@ async function audio() {
   const id = requireValue('audioId');
   for (const [op, payload] of [
     ['play', { audio: id, policy: 'restart', volume: 0.25 }],
+    ['state', { audio: id }], ['seek', { audio: id, positionMs: 0 }],
     ['setVolume', { audio: id, volume: 0.5 }], ['pause', { audio: id }], ['stop', { audio: id }]
   ]) await check('音频/' + op, () => fire('audio.' + op, payload));
 }

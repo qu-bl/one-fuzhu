@@ -66,9 +66,13 @@ def build_profile():
             "operationArguments": script["operationArguments"],
             "operationOptionFields": script["operationOptionFields"],
             "storage": script["storage"],
+            "files": {**script["files"], **{k: v for k, v in CONTRACT["resources"].items() if k.startswith("privateFile")}},
         },
         "network": CONTRACT["network"],
         "qvmi": {
+            "triggers": CONTRACT["qvmi"]["triggerPayloadFields"],
+            "sessionOutputs": CONTRACT["qvmi"]["sessionOutputs"],
+            "audioPlayback": CONTRACT["qvmi"]["audioPlayback"],
             "lifecycle": CONTRACT["qvmi"]["lifecycle"],
             "fieldTypes": CONTRACT["qvmi"]["fieldTypes"],
             "writablePublicPaths": CONTRACT["qvmi"]["writablePublicPaths"],

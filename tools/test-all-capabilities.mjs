@@ -19,6 +19,7 @@ function reorder(value) {
   if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(k => [k, reorder(value[k])]));
   return value;
 }
+const files = new Map();
 function handle(method, a) {
   operations.add(method);
   switch(method) {
@@ -54,11 +55,19 @@ function handle(method, a) {
       a[0].forEach(s=>bindings(s.components));
       currentUI=a[0]; schemas.push(a[0]); return true;
     }
+    case 'ui.close': return true;
+    case 'rive.instance.call': assert.equal(a[1],'capabilities'); emit(a[0],{ok:true,value:{}}); return true;
+    case 'rive.instance.observe': observers.set(a[0], {path:a[3]}); return true;
     case 'ui.clear': currentUI=[]; return true;
     case 'ui.open': {
-      assert.ok(currentUI.find(s => s.slot==='dialog').components.some(c=>c.id===a[1] && !['group','text','spacer'].includes(c.type)),a[1]);
+      assert.ok(currentUI.find(s => s.slot==='dialog').components.some(c=>c.id===a[1] && c.type==='group'),a[1]);
       emit(a[0],{ok:true,value:true}); return true;
     }
+    case 'files.list': return [...files].map(([name,data]) => ({name,size:data.length}));
+    case 'files.write': files.set(a[0],Buffer.from(a[1],'base64')); return files.get(a[0]).length;
+    case 'files.append': files.set(a[0],Buffer.concat([files.get(a[0])??Buffer.alloc(0),Buffer.from(a[1],'base64')])); return files.get(a[0]).length;
+    case 'files.read': return files.get(a[0]).subarray(a[1],a[1]+a[2]).toString('base64');
+    case 'files.remove': return files.delete(a[0]);
     case 'storage.get': return store.has(a[0])?reorder(store.get(a[0])):a[1];
     case 'storage.set': store.set(a[0],a[1]); return true;
     case 'storage.remove': store.delete(a[0]); return true;
@@ -111,10 +120,20 @@ for(const id of ['mutate','save','restore','sensors','stopSensors','request','do
 }
 for(const [name,r] of Object.entries(ctx.lab.results)) assert.notEqual(r.state,'失败',name+': '+r.detail);
 assert.deepEqual([...accessors].sort(),[...contract.script.valueAccessorTypes].sort());
+ctx.qu.ui.close();
+await ctx.qu.rive.capabilities();
+const stopObserving = ctx.qu.rive.observe('event',()=>{});
+stopObserving();
 assert.deepEqual(contract.script.hostOperations.filter(x=>!operations.has(x)),[]);
 assert.deepEqual(contract.qvmi.triggers.filter(x=>!triggers.has(x)),[]);
+assert.equal(files.size,0);
+for (const name of ['../x','/x','a/b','a\\b','x\0z','..','A','']) {
+  assert.throws(()=>ctx.qu.files.remove(name),/files.invalid/);
+}
+assert.throws(()=>ctx.qu.files.read('ok',-1),/files.invalid/);
+assert.throws(()=>ctx.qu.files.read('ok',0,262145),/files.invalid/);
 failNetwork=true; await hooks.onUiAction('request',ctx.qu);
 assert.ok(ctx.lab.results['HTTP/text'].detail.includes('ORIGINAL NETWORK ERROR'));
 assert.equal(ctx.lab.results['HTTP/text'].state,'失败');
 await hooks.onStop(); assert.equal(observers.size,0);
-console.log('PASS: cloud inspector + actual QuRuntime wrapper; all data types, UI types, 4 slots, 32 host operations, 11 triggers, error preservation and observer cleanup. Native host is mocked.');
+console.log('PASS: cloud inspector + actual QuRuntime wrapper; all data types, UI types, 4 slots, host operations, triggers, error preservation and observer cleanup. Native host is mocked.');
