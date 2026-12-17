@@ -162,7 +162,11 @@ for component_type, fields in CONTRACT["ui"]["typeFields"].items():
                 },
             },
         }
-        variant.setdefault("allOf", []).extend([emit_rule, picker_rule])
+        folder_rule = {
+            "if": {"properties": {"action": {"const": "pickFolder"}}, "required": ["action"]},
+            "then": {"not": {"required": ["acceptedFileExtensions"]}},
+        }
+        variant.setdefault("allOf", []).extend([emit_rule, picker_rule, folder_rule])
     disallowed_known = sorted(set(ui_properties) - set(allowed))
     variant["propertyNames"] = {"not": {"enum": disallowed_known}}
     variants.append(variant)

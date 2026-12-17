@@ -36,9 +36,24 @@ AI 生成请求还必须携带宿主实际加载的契约版本和哈希；与�
 
 云端规则规定可接受的声明和公开能力；原生层仍执行解压、Rive 绘制、音频、传感器、网络传输与权限请求。鸿蒙网络传输器在取得云端契约前使用启动安全限额，加载后切换为契约限额。[平台差异](DIFFERENCES.md)记录不能仅靠字段清单消除的能力和取值差异。
 
-## 12.0.11 用户授权的只读文件夹
+## 12.0.12 从动态 UI 导入文件夹
 
-使用 JS 的资源包可在清单现有的 `capabilities` 下添加 `"folder": "read"`。用户启动该包后，可在它的设置中通过系统选择器授权一个文件夹，也可以更换或撤销。每个包单独授权，脚本无法主动弹出目录选择器。未授权、用户取消或平台不支持时，其他功能仍可使用。应用脚本和其他资源包不继承该授权。
+有 JS 的资源包可在清单的 `capabilities` 中添加 `"folder": "read"`，然后在常驻 UI 或组合弹窗中自行放置按钮。通用设置名片不附加入口。下例允许一次导入总计不超过 64 MiB 的文件。
+
+```json
+{
+  "id": "importLibrary",
+  "type": "button",
+  "action": "pickFolder",
+  "label": "导入文件夹",
+  "maxBytes": 67108864,
+  "bindings": { "value": { "path": "library", "type": "resource", "default": "" } }
+}
+```
+
+用户点按钮后，系统选择器只为本次导入提供访问。宿主保留子目录结构，复制完成后才替换当前包在本机的副本。每个资源包有一份独立副本，多个入口操作同一份。取消、读取失败或超过总大小限制时保留原副本。移除只清理本机副本，外部原文件保持不变。重启后从本机读取，外部文件改动后需手动重新导入。
+
+按钮成功时给 `package.ui.library` 写入新的不透明标识，移除时写入空字符串。用它监听重复导入，读取文件请用以下接口。脚本与 CLI 都不能唤起目录选择器。未导入或设备不支持时应继续运行其余功能。
 
 ```js
 if (qu.capabilities.has("folder.list")) {
@@ -50,16 +65,16 @@ if (qu.capabilities.has("folder.list")) {
       // 在这里处理 Uint8Array 数据。
     }
   } catch (error) {
-    // 用户可能刚刚撤销授权，也可能是文件已经移走。
+    // 读取过程中副本可能被替换或移除。
   }
 }
 ```
 
 - `qu.folder.list(path = "", offset = 0, limit = 100)` 异步返回 `{ entries: [{ name, isDirectory }], hasMore }`。每页最多 256 项。下一页的 offset 累加已读项数。
 - `qu.folder.read(path, offset = 0, length = 262144)` 从指定字节位置读取，单次最多 256 KiB，文件结束后返回空数组。两种 offset 都是 0 到 2147483647 的整数。
-- 路径从所选文件夹起算，以 `/` 分隔，UTF-8 长度最多 1024 字节。禁止绝对路径、空路径段、`.`、`..`、反斜杠、冒号、空字符和符号链接。只有列举根目录时可传空字符串。没有写入、删除和重命名接口。
-- 在 `capabilities.observe` 中加入 `session.folder.authorized`，可直接绑定 Rive 布尔属性或监听授权变化。JS 也可用 `qu.capabilities.has("folder.read")` 检查，读取过程中授权仍可能失效。
-- Apple、Android 和支持持久化授权的鸿蒙客户端会尝试在本机按资源包保留只读授权。脚本内容或网络域名范围变化后需要重新授权。鸿蒙旧版或系统仅授予临时访问时，资源包停止后需重新选择文件夹。每次启动以 `session.folder.authorized` 或能力查询结果为准。应用不会把目录路径或系统授权凭据提供给 JS。
+- 路径从本机副本的根目录起算，以 `/` 分隔，UTF-8 长度最多 1024 字节。禁止绝对路径、空路径段、`.`、`..`、反斜杠、冒号、空字符和符号链接。只有列举根目录时可传空字符串。没有写入、删除和重命名接口。
+- 在 `capabilities.observe` 中加入 `session.folder.authorized`，可直接绑定 Rive 布尔属性或监听本机副本是否可读。JS 可用 `qu.capabilities.has("folder.read")` 检查。替换副本时布尔值可能保持为真。
+- 副本按资源包、脚本内容及网络域名范围隔离。更换脚本或域名后需重新导入。旧版只声明了 `folder: "read"` 的包仍可加载，原授权不会自动复制外部文件，需补充按钮后由用户重新选择。
 
 ## 12.0.10 可选能力与按需加载
 
@@ -98,7 +113,7 @@ if (qu.capabilities.has("folder.list")) {
 
 沿用 schemaVersion 3。旧资源包无需修改。使用下列新增接口前，设备需要同时具备对应的客户端实现和 12.0.8 或更高版本的共享规则。
 
-- `qu.files` 按资源包或应用脚本的身份隔离二进制文件。文件名须匹配 `^[a-z0-9][a-z0-9._-]{0,95}$`，不接受路径。用户主动选择外部文件仍用 `pickFile`。JSON 数据仍用 `qu.storage`。
+- `qu.files` 按资源包或应用脚本的身份隔离二进制文件。文件名须匹配 `^[a-z0-9][a-z0-9._-]{0,95}$`，不接受路径。选择单个文件用 `pickFile`，导入文件夹用 `pickFolder`。JSON 数据仍用 `qu.storage`。
 - `write(name, bytes)` 覆盖，`append(name, bytes)` 追加，均可新建并返回文件总字节数。`read(name, offset = 0, length = 262144)` 从指定字节偏移读到请求长度或文件末尾。读写类型为 `Uint8Array`。单次最多 256 KiB，每个所有者最多 128 个文件、共 64 MiB。建议分块处理大文件，避免在逐帧回调中读写。
 - `list()` 按名称返回 `[{name, size}]`，大小以字节计。`remove(name)` 返回是否删除了文件。
 - 在 `capabilities.observe` 声明 `system.battery.isPowerSaving`，通过 `qu.viewModel.boolean("system.battery.isPowerSaving")` 读取或监听系统省电状态。资源包自行决定如何响应。

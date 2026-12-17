@@ -70,7 +70,7 @@ function run(input, c) {
     for(const set of sets){set.title ??= '';for(const item of list(set.components))normalize(item);}
     return sets;
   }
-  function components(items,set,context,path,depth,ids,allValues) {
+  function components(items,set,context,path,depth,ids,allValues,folderAllowed) {
     const uv=c.ui.validation, sem=uv.valueSemantics;
     for(const [i,item] of list(items).entries()) {
       const p=`${path}[${i}]`;
@@ -108,6 +108,8 @@ function run(input, c) {
         if(context==='resourcePackage'&&option?.resource!==undefined&&!safeResource(option.resource))add(`${op}.resource`,'需要 assets/ 下的相对资源路径');
       }
       if(context==='resourcePackage'&&item.type==='button'&&item.action==='emit'&&typeof item.text==='string'&&item.text.length>c.manifest.validation.limits.packageActionTextMax)add(`${p}.text`,'按钮文字超过上限');
+      if(item.type==='button'&&item.action==='pickFolder'&&(context!=='resourcePackage'||!folderAllowed))
+        add(`${p}.action`,'导入文件夹需要资源包脚本和 capabilities.folder="read"');
       const facts={context,type:item.type,presentation:set.presentation,slot:set.slot,action:item.action,
         valueControl:uv.inputTypes.includes(item.type)||(item.type==='button'&&sem.buttonValueActions.includes(item.action))};
       for(const rule of uv.requiredWhen) {
@@ -149,10 +151,10 @@ function run(input, c) {
         if(old&&(old.type!=='trigger'||!old.writable||old.defaultValue!==undefined))add(p,'事件字段与 values 声明不一致');
         allValues.set(path,{type:'trigger',writable:true});
       }
-      if(depth<=uv.limits.depthMax)components(item.children,set,context,`${p}.children`,depth+1,ids,allValues);
+      if(depth<=uv.limits.depthMax)components(item.children,set,context,`${p}.children`,depth+1,ids,allValues,folderAllowed);
     }
   }
-  function ui(sets,context,allValues=new Map(),path='ui') {
+  function ui(sets,context,allValues=new Map(),path='ui',folderAllowed=true) {
     const uv=c.ui.validation;
     if(!Array.isArray(sets)){add(path,'必须是数组');return;}
     if(sets.length>uv.limits.setsMax)add(path,`最多 ${uv.limits.setsMax} 组`);
@@ -174,7 +176,7 @@ function run(input, c) {
         const visit=items=>{for(const item of list(items)){const path=item?.bindings?.value?.path;if(path){if(persistentPaths.has(path))add(p,`重复的 UI 字段 ${path}`);persistentPaths.add(path);}visit(item?.children);}};
         visit(set.components);
       }
-      components(set.components,set,context,`${p}.components`,0,context==='resourcePackage'?packageIDs:new Set(),allValues);
+      components(set.components,set,context,`${p}.components`,0,context==='resourcePackage'?packageIDs:new Set(),allValues,folderAllowed);
     }
   }
   function localization(m,template) {
@@ -393,7 +395,7 @@ function run(input, c) {
     const plan=hostPlan(m,observe,trigger);
     const session=sessionOutputs(m,observe,plan);
     for(const [path,field] of session)values.set(path,field);
-    ui(m.ui,'resourcePackage',values);
+    ui(m.ui,'resourcePackage',values,'ui',m.capabilities?.folder==='read'&&!!m.javascript);
     for(const path of observe)if(typeof path!=='string'||!path.startsWith('session.'))pattern(path,'qvmiPath','capabilities');
     for(const path of trigger){
       pattern(path,'qvmiPath','capabilities');

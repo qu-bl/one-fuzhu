@@ -1397,7 +1397,8 @@
             "action": {
               "enum": [
                 "emit",
-                "pickFile"
+                "pickFile",
+                "pickFolder"
               ]
             },
             "acceptedFileExtensions": {
@@ -1824,7 +1825,8 @@
                 "properties": {
                   "action": {
                     "enum": [
-                      "pickFile"
+                      "pickFile",
+                      "pickFolder"
                     ]
                   }
                 },
@@ -1858,6 +1860,25 @@
                       }
                     }
                   }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "action": {
+                    "const": "pickFolder"
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              },
+              "then": {
+                "not": {
+                  "required": [
+                    "acceptedFileExtensions"
+                  ]
                 }
               }
             }

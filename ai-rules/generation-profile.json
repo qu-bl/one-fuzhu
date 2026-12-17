@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contractVersion": "12.0.11",
+  "contractVersion": "12.0.12",
   "purpose": "模型生成前使用的精简索引；最终结果仍由宿主使用完整契约和 JSON Schema 校验。",
   "manifest": {
     "required": [
@@ -500,7 +500,8 @@
         "list": "multiple"
       },
       "buttonValueActions": [
-        "pickFile"
+        "pickFile",
+        "pickFolder"
       ],
       "buttonValueTypes": [
         "resource"
@@ -544,7 +545,8 @@
       ],
       "action": [
         "emit",
-        "pickFile"
+        "pickFile",
+        "pickFolder"
       ],
       "inputMode": [
         "text",
@@ -722,16 +724,17 @@
       "declaration": {
         "folder": "read"
       },
-      "scope": "Optional, resource package only. Users choose or revoke one read-only directory in the host settings. No access for application scripts. No absolute paths, URI, links, write access or grant requests in JS.",
-      "availability": "qu.capabilities.has(\"folder.read\") and qu.capabilities.has(\"folder.list\"). Observe session.folder.authorized as a read-only boolean for live permission changes. No other state or access is implied.",
-      "list": "await qu.folder.list(path=\"\", offset=0, limit=100) -> {entries:[{name,isDirectory}],hasMore}. Nonrecursive. Empty path means chosen root.",
+      "scope": "Optional, resource package with JavaScript and capabilities.folder=\"read\" only. One read-only local copy per package on this device, tied to its script and network domains. No source paths, URIs, persistent access, links, writes, or JS/CLI picker requests.",
+      "availability": "qu.capabilities.has(\"folder.read\") and qu.capabilities.has(\"folder.list\"). session.folder.authorized indicates availability of the private copy. Observe the button value to detect replacements. Older clients may only provide external access.",
+      "list": "await qu.folder.list(path=\"\", offset=0, limit=100) -> {entries:[{name,isDirectory}],hasMore}. Nonrecursive. Empty path means imported root.",
       "read": "await qu.folder.read(path, offset=0, length=262144) -> Uint8Array. Byte ranges. Empty at EOF. Rejects unavailable, inaccessible or invalid paths. Handle rejection or use qu.capabilities.run.",
       "limits": {
         "maxEntries": 256,
         "maxBytes": 262144,
         "maxOffset": 2147483647,
         "maxPathBytes": 1024
-      }
+      },
+      "import": "Declare a button with action=\"pickFolder\" in package UI (inline or inside a dialog group). User selection recursively imports files and directories. maxBytes caps the combined bytes, also bounded by archive maxTotalBytes. No acceptedFileExtensions. Publish a fresh opaque resource value to bindings.value on success, empty string on removal. Cancellation or failure retains the previous copy. Reimport to refresh. The source remains unchanged."
     },
     "riveInstanceReferences": {
       "root": "qu.rive.viewModelInstance()",

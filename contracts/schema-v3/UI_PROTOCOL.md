@@ -37,7 +37,7 @@
 | --- | --- | --- |
 | `group` | 分组、嵌套和布局 | `children`、`layout`、`align`、`valign`、`scroll`、`enabled` |
 | `text` | 展示文字 | `text`、`copyable` |
-| `button` | 触发事件或打开系统文件选择器 | `text`、`action`、`acceptedFileExtensions`、`maxBytes`、`enabled`、`hug` |
+| `button` | 触发事件、选择文件或导入文件夹 | `text`、`action`、`acceptedFileExtensions`、`maxBytes`、`enabled`、`hug` |
 | `toggle` | 布尔开关 | `enabled`、`hug` |
 | `slider` | 范围数值 | `min`、`max`、`step`、`enabled`、`hug` |
 | `input` | 文本、多行文本、数字或密码输入 | `placeholder`、`inputMode`、`enabled`、`hug` |
@@ -84,7 +84,7 @@
 ## 值控件与选择模式
 
 `input`、`toggle`、`slider`、`choice` 必须声明 `bindings.value`，其中包含
-`path`、`type`、`default`。选择文件的按钮也必须声明该绑定。
+`path`、`type`、`default`。选择文件和导入文件夹的按钮也必须声明该绑定。
 
 | 组件 | 值类型规则 |
 | --- | --- |
@@ -92,7 +92,7 @@
 | `slider` | 仅 `number`；必须满足 `min < max`、`step > 0`、`step <= max - min` |
 | `input` | `text/multiline/password` 对应 `string`；`number` 对应 `number` |
 | `choice` | `string/enum/resource` 自动使用单选；`list` 自动使用多选 |
-| 文件按钮 | 仅 `resource`，且 `maxBytes` 为正数 |
+| 文件与文件夹按钮 | 仅 `resource`，且 `maxBytes` 为正数 |
 
 `choice` 不再声明选择数量。宿主仅根据绑定类型选择原生单选或多选组件。
 
@@ -121,9 +121,9 @@
 | --- | --- |
 | `emit` | 触发 `onUiAction`，不允许 `bindings.value` |
 | `pickFile` | 打开系统原生文件选择器，把结果写入 `resource` 值绑定 |
+| `pickFolder` | 打开系统文件夹选择器，递归复制到当前包的本机目录，成功后给 `resource` 绑定写入新的不透明标识 |
 
-文件类型由 `acceptedFileExtensions` 限制，大小由 `maxBytes` 限制。协议不区分“文件”和“资源”两种选择器，
-因为三端都由同一类系统原生选择界面完成。
+两种按钮都支持常驻 UI 和组合弹窗。仅 `pickFile` 可用 `acceptedFileExtensions`。文件夹按钮仅供声明 `capabilities.folder="read"` 的带脚本资源包使用，`maxBytes` 限制整份副本，受宿主 `maxTotalBytes` 上限约束。取消或失败不改变当前副本与绑定值。移除副本时给发起操作的按钮绑定写入空字符串。每个包共用一份本机副本，使用 `qu.folder.list/read` 读取。见 [导入示例](README.md)。
 
 ## UI 集合
 
@@ -178,7 +178,7 @@ root group 的 layout/align/valign；横排、纵排、叠放与内部自由拼�
 `openUi` 只接受该顶层 group 的 id，不能打开其内部子组件，也不能直接打开单个输入框、
 开关、滑杆、选择器或按钮。即使只有一个控件，也需要在组合弹窗中声明它。
 单控件弹窗的草稿、统一提交、自动确认/取消按钮及文件暂存流程已删除。
-普通文件选择按钮在选择成功后按自身绑定立即写入，与常驻 UI 保持一致。
+文件和文件夹按钮在导入成功后按自身绑定立即写入，与常驻 UI 保持一致。
 
 这是弹窗声明的破坏式收紧，资源包格式仍为 `schemaVersion: 3`。
 旧包需要同时更新清单和 `main.js`：把原控件放入顶层 group 的 children，保留原控件 id 和

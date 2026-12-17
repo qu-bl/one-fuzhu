@@ -76,7 +76,7 @@ def verify_ui_generation_rules(contract):
         },
         "choiceOptionFieldByValueType": {"string": "value", "enum": "value",
                                        "list": "value", "resource": "resource"},
-        "buttonValueActions": ["pickFile"],
+        "buttonValueActions": ["pickFile", "pickFolder"],
         "buttonValueTypes": ["resource"],
         "maxBytesMinimum": 1,
         "sliderRequiresRange": True,
