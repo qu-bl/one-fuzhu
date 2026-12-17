@@ -61,6 +61,7 @@ def build_profile():
             "generationChecks": script["validation"]["generationChecks"],
             "applicationOnlyOperations": script["applicationOnlyOperations"],
             "hostOperations": script["hostOperations"],
+            "folder": script["folder"],
             "riveInstanceReferences": script.get("riveInstanceReferences", {}),
             "rive": script["rive"],
             "operationArguments": script["operationArguments"],
@@ -72,6 +73,7 @@ def build_profile():
         "qvmi": {
             "triggers": CONTRACT["qvmi"]["triggerPayloadFields"],
             "sessionOutputs": CONTRACT["qvmi"]["sessionOutputs"],
+            "hostCapabilities": CONTRACT["qvmi"]["hostCapabilities"],
             "haptics": CONTRACT["qvmi"]["haptics"],
             "audioPlayback": CONTRACT["qvmi"]["audioPlayback"],
             "lifecycle": CONTRACT["qvmi"]["lifecycle"],

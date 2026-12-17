@@ -174,6 +174,7 @@ def verify_schema_and_fixtures():
         "unavailablePublicCapabilities": "warn",
         "invalidRequiredFields": "error",
         "runtimeCapabilityFailure": "error",
+        "optionalCapabilityFailure": "warn-and-skip",
     }:
         raise ValueError("compatibility severity rules are invalid")
     manifest_validation = contract["manifest"]["validation"]

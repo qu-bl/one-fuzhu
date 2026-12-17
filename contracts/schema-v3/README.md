@@ -32,13 +32,60 @@ AI 生成请求还必须携带宿主实际加载的契约版本和哈希；与�
 从 3.3.0 起，第三方资源包在对象中附带平台专用字段，或声明当前平台没有的公开能力时，
 三端记录兼容性警告并继续加载。已经定义的必需字段、类型和约束仍须正确；某个已知 UI 字段
 用在错误的组件上仍是错误。运行时若必需绑定实际无法执行，按运行错误处理；可选绑定失败
-记录警告并跳过。云端 `compatibility` 明确发布这四类情况的严重级别，三端读取同一份规则。
+记录警告并跳过。云端 `compatibility` 明确发布各类情况的严重级别，三端读取同一份规则。
 
 云端规则规定可接受的声明和公开能力；原生层仍执行解压、Rive 绘制、音频、传感器、网络传输与权限请求。鸿蒙网络传输器在取得云端契约前使用启动安全限额，加载后切换为契约限额。[平台差异](DIFFERENCES.md)记录不能仅靠字段清单消除的能力和取值差异。
 
+## 12.0.11 用户授权的只读文件夹
+
+使用 JS 的资源包可在清单现有的 `capabilities` 下添加 `"folder": "read"`。用户启动该包后，可在它的设置中通过系统选择器授权一个文件夹，也可以更换或撤销。每个包单独授权，脚本无法主动弹出目录选择器。未授权、用户取消或平台不支持时，其他功能仍可使用。应用脚本和其他资源包不继承该授权。
+
+```js
+if (qu.capabilities.has("folder.list")) {
+  try {
+    const { entries } = await qu.folder.list()
+    const file = entries.find(entry => !entry.isDirectory)
+    if (file) {
+      const bytes = await qu.folder.read(file.name, 0, 4096)
+      // 在这里处理 Uint8Array 数据。
+    }
+  } catch (error) {
+    // 用户可能刚刚撤销授权，也可能是文件已经移走。
+  }
+}
+```
+
+- `qu.folder.list(path = "", offset = 0, limit = 100)` 异步返回 `{ entries: [{ name, isDirectory }], hasMore }`。每页最多 256 项。下一页的 offset 累加已读项数。
+- `qu.folder.read(path, offset = 0, length = 262144)` 从指定字节位置读取，单次最多 256 KiB，文件结束后返回空数组。两种 offset 都是 0 到 2147483647 的整数。
+- 路径从所选文件夹起算，以 `/` 分隔，UTF-8 长度最多 1024 字节。禁止绝对路径、空路径段、`.`、`..`、反斜杠、冒号、空字符和符号链接。只有列举根目录时可传空字符串。没有写入、删除和重命名接口。
+- 在 `capabilities.observe` 中加入 `session.folder.authorized`，可直接绑定 Rive 布尔属性或监听授权变化。JS 也可用 `qu.capabilities.has("folder.read")` 检查，读取过程中授权仍可能失效。
+- Apple 和 Android 尝试在本机保留授权，脚本或网络域名范围变化后需要重新授权。鸿蒙仅在支持目录选择的设备上提供当前运行期授权，停止后释放。应用不会把目录路径或系统授权凭据提供给 JS。
+
+## 12.0.10 可选能力与按需加载
+
+沿用 `schemaVersion: 3`。Rive 的非必需绑定沿用 `required: false`。客户端缺少对应模块或平台没有公开该属性的写入接口时，检查器给出警告，运行时跳过该绑定，保留原始清单。必需绑定缺失、类型错误、非法路径、方向错误和越权写入仍按错误处理。
+
+脚本可在 `capabilities.optional` 列出已声明的具体订阅或触发器路径。此列表不授予权限，不接受通配符，不能把必需绑定改成可选。同一字段仅由非必需绑定引用时，运行时也将其视为可选。示例仅展示清单中的 capabilities 字段。
+
+```json
+{
+  "capabilities": {
+    "observe": ["session.audio.playing", "session.analysis.level"],
+    "trigger": ["runtime.haptics.perform"],
+    "optional": ["session.analysis.level", "runtime.haptics.perform"]
+  }
+}
+```
+
+- `qu.capabilities.has(path)` 检查当前会话是否开放字段、触发器或服务操作（如 `network.request`）。查询不会请求系统权限或开始播放。具体硬件、权限、网络请求能否成功以调用结果为准。Rive 的细分能力仍通过 `await qu.rive.capabilities()` 查询。
+- 缺少可选字段时，读取返回 `undefined`，订阅返回可安全调用的取消函数。可选触发器不可用或执行失败时返回 `undefined`。正常返回的 `0`、`false` 保留原义。
+- `await qu.capabilities.run(path, callback)` 可隔离一段依赖外部服务的操作。不可用时不执行回调，返回 `{ok:false,reason:"unavailable"}`。回调抛错或返回的 Promise 被拒绝时返回 `{ok:false,reason:"failed",error}`。成功时返回 `{ok:true,value}`。调用者需要返回或等待回调内的异步操作。未声明为可选的调用仍按原规则抛错。
+- `session.*` 只授予普通运行字段。音频分析需显式声明 `session.analysis.*`、具体分析字段或在通配授权下绑定或列入可选清单的具体分析字段。`session.saved` 和 `session.response` 仍需按键名显式声明和绑定。
+- 新客户端通过 `hostModules` 报告已接入的模块。只报告 `sessionOutputs: true` 的旧客户端按共同支持的基础字段展开，无法确认的新增字段不会填默认值。云端规则不能给旧客户端增加 JS 接口。跨版本脚本可先用 `if (qu.capabilities && qu.capabilities.has(path))` 判断。
+
 ## 12.0.9 实时数据与触觉反馈
 
-保留 schemaVersion 3。新增能力需要 12.0.9 规则和相应客户端。沿用下文的直接绑定写法，将具体字段放入 `capabilities.observe`，通过 `bindings` 的 `toRive` 连接同类型属性。事件用 trigger，读数用 number、boolean 或 string。每个运行实例独立发布。按需订阅，`session.*` 会同时开启音频分析。
+保留 schemaVersion 3。新增能力需要 12.0.9 规则和相应客户端。沿用下文的直接绑定写法，将具体字段放入 `capabilities.observe`，通过 `bindings` 的 `toRive` 连接同类型属性。事件用 trigger，读数用 number、boolean 或 string。每个运行实例独立发布。12.0.10 起，音频分析按上文声明的具体需求启动。
 
 - `session.rive` 增加画板音量 volume、脚本暂停 paused、活动状态 active、fit、alignment、layoutScaleFactor 和状态机停止推进事件 settled。settled 不能用来判断动画播放完毕。
 - `session.window` 发布实际画布 width、height、density，所在窗口的 safeTop、safeBottom、safeLeft、safeRight，visible、focused 及 resized 事件。尺寸和边距为 pt、dp 或 vp。先检查 visibilityKnown、focusKnown 和 safeAreaKnown。可见性由系统视图提供，不表示精确遮挡比例。

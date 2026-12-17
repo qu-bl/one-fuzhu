@@ -455,6 +455,15 @@
             "type": "string"
           }
         },
+        "optional": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "folder": {
+          "const": "read"
+        },
         "trigger": {
           "type": "array",
           "items": {

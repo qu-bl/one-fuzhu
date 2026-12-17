@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contractVersion": "12.0.9",
+  "contractVersion": "12.0.11",
   "purpose": "模型生成前使用的精简索引；最终结果仍由宿主使用完整契约和 JSON Schema 校验。",
   "manifest": {
     "required": [
@@ -713,8 +713,26 @@
       "files.write",
       "files.append",
       "files.read",
-      "files.remove"
+      "files.remove",
+      "capabilities.query",
+      "folder.list",
+      "folder.read"
     ],
+    "folder": {
+      "declaration": {
+        "folder": "read"
+      },
+      "scope": "Optional, resource package only. Users choose or revoke one read-only directory in the host settings. No access for application scripts. No absolute paths, URI, links, write access or grant requests in JS.",
+      "availability": "qu.capabilities.has(\"folder.read\") and qu.capabilities.has(\"folder.list\"). Observe session.folder.authorized as a read-only boolean for live permission changes. No other state or access is implied.",
+      "list": "await qu.folder.list(path=\"\", offset=0, limit=100) -> {entries:[{name,isDirectory}],hasMore}. Nonrecursive. Empty path means chosen root.",
+      "read": "await qu.folder.read(path, offset=0, length=262144) -> Uint8Array. Byte ranges. Empty at EOF. Rejects unavailable, inaccessible or invalid paths. Handle rejection or use qu.capabilities.run.",
+      "limits": {
+        "maxEntries": 256,
+        "maxBytes": 262144,
+        "maxOffset": 2147483647,
+        "maxPathBytes": 1024
+      }
+    },
     "riveInstanceReferences": {
       "root": "qu.rive.viewModelInstance()",
       "create": "qu.rive.createViewModelInstance({viewModel, source, instance})",
@@ -1782,6 +1800,19 @@
       ],
       "files.remove": [
         "name"
+      ],
+      "capabilities.query": [
+        "path"
+      ],
+      "folder.list": [
+        "path",
+        "offset",
+        "limit"
+      ],
+      "folder.read": [
+        "path",
+        "offset",
+        "length"
       ]
     },
     "operationOptionFields": {
@@ -2121,6 +2152,9 @@
           "accepted": "boolean",
           "effect": "string",
           "completed": "trigger"
+        },
+        "session.folder": {
+          "authorized": "boolean"
         }
       },
       "track": "session.tracks.<assets.audio music id>.<session.audio field>; latest successfully started music is session.audio; stop selects previous loaded track or resets; downloads expose downloaded=true and empty id; effects excluded",
@@ -2186,6 +2220,99 @@
       },
       "windowPolicy": "Canvas size and safe insets in logical points/dp/vp. Check Known flags for focus, visibility and insets. Visible does not imply exact occlusion. active is playback intent. paused is script pause. settled is state machine idle, not playback completion.",
       "playbackPolicy": "audio.state is idle, playing, paused or ended. playback.pending counts play operations. Audio interruptions require a system notification."
+    },
+    "hostCapabilities": {
+      "modules": [
+        "package",
+        "rive",
+        "audio",
+        "playback",
+        "analysis",
+        "window",
+        "network",
+        "storage",
+        "files",
+        "haptics",
+        "folder"
+      ],
+      "legacy": {
+        "session.audio": [
+          "id",
+          "loaded",
+          "playing",
+          "positionMs",
+          "durationMs",
+          "progress",
+          "loop",
+          "volume",
+          "downloaded",
+          "completed"
+        ],
+        "session.rive": [
+          "ready",
+          "error",
+          "artboard",
+          "stateMachine",
+          "viewModel",
+          "instanceKind",
+          "instance"
+        ],
+        "session.package": [
+          "id",
+          "version",
+          "name",
+          "author",
+          "description",
+          "schemaVersion",
+          "runtimeId",
+          "copyright",
+          "license"
+        ],
+        "session.files": [
+          "count",
+          "totalBytes",
+          "remainingBytes",
+          "maxFiles",
+          "maxBytes",
+          "chunkBytes",
+          "lastName",
+          "lastSize",
+          "changed"
+        ],
+        "session.storage": [
+          "keyCount",
+          "totalBytes",
+          "maxBytes",
+          "valueMaxBytes",
+          "changed"
+        ],
+        "session.network": [
+          "status",
+          "byteLength",
+          "ok",
+          "completed",
+          "socketEvent",
+          "socketBinary",
+          "socketCode",
+          "socketChanged"
+        ]
+      },
+      "legacyHarmonyRive": [
+        "file",
+        "active",
+        "fit",
+        "alignment",
+        "layoutScaleFactor",
+        "frameRate",
+        "renderer",
+        "runtimeVersion",
+        "viewportWidth",
+        "viewportHeight"
+      ],
+      "optional": "Exact entries under capabilities.observe or capabilities.trigger. No extra permissions. A required binding always wins. Missing optional outputs are omitted, not zero-filled.",
+      "query": "qu.capabilities.has(path) checks current host access to a field, trigger or service. It does not grant permission or guarantee future delivery. Check qu.rive.capabilities() separately for Rive features.",
+      "isolation": "await qu.capabilities.run(path, callback) resolves {ok:true,value} or {ok:false,reason:\"unavailable\"|\"failed\",error?}. Put dependent operations in the callback. Optional trigger failures return undefined. Required calls retain their original errors.",
+      "demand": "session.* excludes analysis unless a concrete analysis field is bound or declared optional. Explicit session.analysis.* or an exact observation also requests PCM processing."
     },
     "haptics": {
       "effect": [

@@ -234,10 +234,75 @@ function run(input, c) {
       else publish('package.i18n.'+key.slice(8),translated);
     }
   }
-  // Expand only opted-in outputs. They belong to the session, never to the global capability list.
-  function sessionOutputs(m,observe) {
+  // Resolve the host surface once. Missing providers and invalid declarations are separate cases.
+  function hostPlan(m,observe,trigger) {
+    const policy=c.qvmi.hostCapabilities;
+    const live=input.sessionOutputs===true;
+    const modules=Array.isArray(input.hostModules)?new Set(input.hostModules):null;
+    const optional=new Set(list(m.capabilities?.optional));
+    const covered=(patterns,path)=>patterns.some(p=>typeof p==='string'&&(p===path||p.endsWith('.*')&&path.startsWith(p.slice(0,-1))));
+    const bindings=list(m.bindings).filter(object);
+    const bound=new Set(bindings.map(b=>b.qu));
+    const mandatory=new Set(bindings.filter(b=>b.required!==false).map(b=>b.qu));
+    if (m.capabilities?.folder==='read' && covered(observe,'session.folder.authorized') &&
+        !mandatory.has('session.folder.authorized')) optional.add('session.folder.authorized');
+    const allowMissing=path=>!mandatory.has(path)&&(optional.has(path)||bound.has(path));
+    const blocked=new Set();
+    const publicFields=new Set(Object.keys(c.qvmi.fieldTypes).filter(p=>
+      !input.platform||!c.qvmi.availability[p]||c.qvmi.availability[p].includes(input.platform)));
+    const supports=(group,key)=>{
+      if(group==='session.folder'&&m.capabilities?.folder!=='read')return false;
+      if(!live&&!modules)return true;
+      const base=group.startsWith('session.tracks.')?'session.audio':group;
+      if(group==='session.saved'||group==='session.response')
+        return !modules||modules.has(group==='session.saved'?'storage':'network');
+      if(modules){
+        if((base==='session.analysis'||base==='session.playback')&&!modules.has('audio'))return false;
+        return modules.has(base.slice(8));
+      }
+      // Boolean-only clients implement the original surface. Never give them new synthetic defaults.
+      return policy.legacy[base]?.includes(key)||
+        (input.platform==='harmony'&&base==='session.rive'&&policy.legacyHarmonyRive.includes(key));
+    };
+    const unavailable=(path,reason)=>{
+      if(blocked.has(path))return;
+      blocked.add(path);
+      if(allowMissing(path))warn(path,reason+'，已跳过可选能力');
+      else add(path,reason);
+    };
+    unique(list(m.capabilities?.optional),'capabilities.optional');
+    for(const path of optional){
+      if(typeof path!=='string'||!/^[A-Za-z][\w-]*(?:\.[\w-]+)+$/.test(path)||
+        !covered(path.startsWith('runtime.')?trigger:observe,path))
+        add('capabilities.optional','仅允许已声明的具体订阅或触发器路径');
+      if(mandatory.has(path))add('capabilities.optional','必需绑定不可同时声明为可选：'+path);
+    }
+    for(const binding of bindings)if(own(c.qvmi.fieldTypes,binding.qu)&&c.qvmi.fieldTypes[binding.qu]!==binding.quType)
+      add(binding.qu,'公开字段类型不匹配');
+    for(const path of bound) if(typeof path==='string'&&/^(system\.|device\.|app\.theme\.)/.test(path)&&
+      covered(observe,path)&&!publicFields.has(path))unavailable(path,'当前平台不支持');
+    for(const path of observe)if(typeof path==='string'&&/^(system\.|device\.|app\.theme\.)/.test(path)&&
+      !blocked.has(path)&&
+      !Array.from(publicFields).some(p=>covered([path],p)))warn('capabilities.observe','当前平台未提供 '+path);
+    const triggers=c.qvmi.triggers.filter(path=>{
+      if(path.startsWith('runtime.haptics.'))return supports('session.haptics','accepted');
+      if(path.startsWith('runtime.audio.'))return supports('session.audio','playing');
+      return true;
+    });
+    for(const path of trigger)if(typeof path==='string'){
+      const enabled=triggers.some(p=>covered([path],p));
+      if(!enabled){
+        if(optional.has(path))unavailable(path,'当前客户端未提供触发器');
+        else if(live&&c.qvmi.triggers.includes(path))add('capabilities.trigger','当前客户端未提供 '+path);
+        else warn('capabilities.trigger','未提供 '+path);
+      }
+    }
+    return {bound,blocked,supports,unavailable,covered,allowMissing,optional};
+  }
+  function sessionOutputs(m,observe,plan) {
     const rules=c.qvmi.sessionOutputs, fields=new Map();
     if(!rules||!observe.some(p=>typeof p==='string'&&p.startsWith('session.')))return fields;
+    const unsupported=new Set();
     const groups=rules.groups, defaults={
       'session.audio':{state:'idle'},
       'session.package':{id:m.id,name:m.name,author:m.author,version:m.version,description:m.description,schemaVersion:m.schemaVersion,copyright:m.license?.copyright,license:m.license?.text},
@@ -248,12 +313,14 @@ function run(input, c) {
     const addGroup=(group,types,initial={})=>{
       for(const [name,type] of Object.entries(types)) {
         const path=group+'.'+name;
+        if(!plan.supports(group,name))unsupported.add(path);
         const neutral={number:0,string:'',boolean:false,color:'#00000000',enum:''}[type];
         fields.set(path,{path,type,writable:false,...(['trigger','enum'].includes(type)?{}:{defaultValue:own(initial,name)?initial[name]??neutral:neutral})});
       }
     };
     for(const [group,types] of Object.entries(groups))addGroup(group,types,defaults[group]);
-    if(input.platform==='harmony')addGroup('session.rive',rules.harmonyRive);
+    addGroup('session.rive',rules.harmonyRive);
+    if(input.platform!=='harmony')for(const name of Object.keys(rules.harmonyRive))unsupported.add('session.rive.'+name);
     for(const asset of list(m.assets?.audio))if(asset?.usage==='music'&&text(asset.id))
       addGroup('session.tracks.'+asset.id,groups['session.audio'],{id:asset.id,state:'idle'});
     const keyed=p=>p.startsWith('session.saved.')||p.startsWith('session.response.');
@@ -265,12 +332,30 @@ function run(input, c) {
       }
       if(!fields.has(b.qu))addGroup(prefix,{[key]:b.quType});
     }
+    for(const binding of list(m.bindings))if(unsupported.has(binding?.qu)&&fields.get(binding.qu)?.type!==binding.quType)
+      add(binding.qu,'运行实例字段类型不匹配');
     const requested=new Set();
     for(const p of observe)if(typeof p==='string'&&p.startsWith('session.')){
       if(keyed(p)&&!fields.has(p)) {add(p,'需要明确的键名和同名绑定');continue;}
       const matches=p.endsWith('.*')?[...fields.keys()].filter(k=>k.startsWith(p.slice(0,-1))&&!keyed(k)):fields.has(p)?[p]:[];
-      if(!matches.length)add('capabilities.observe','未提供 '+p);
-      for(const path of matches)requested.add(path);
+      if(!matches.length){
+        if(!/^session(?:\.[A-Za-z0-9_-]+)+(?:\.\*)?$/.test(p))add('capabilities.observe','无效路径 '+p);
+        else plan.unavailable(p,'未提供 '+p);
+      }
+      for(const path of matches){
+        if(p==='session.*'&&path.startsWith('session.analysis.')&&!plan.bound.has(path)&&!plan.optional.has(path))continue;
+        if(unsupported.has(path)){
+          if(p===path||plan.bound.has(path)||plan.optional.has(path))plan.unavailable(path,'当前客户端未提供 '+path);
+          continue;
+        }
+        requested.add(path);
+      }
+    }
+    // A wildcard grants observation only. Resolve concrete bindings independently.
+    for(const path of plan.bound)if(typeof path==='string'&&path.startsWith('session.')&&
+        plan.covered(observe,path)&&!requested.has(path)&&!keyed(path)){
+      if(!/^session(?:\.[A-Za-z0-9_-]+)+$/.test(path))add('bindings.qu','无效路径 '+path);
+      else plan.unavailable(path,'未提供 '+path);
     }
     const selected=new Map();
     for(const path of requested)selected.set(path,fields.get(path));
@@ -300,7 +385,13 @@ function run(input, c) {
     const values=new Map();for(const [i,item] of list(m.values).entries())if(object(item)){if(values.has(item.path))add(`values[${i}].path`,'重复字段');values.set(item.path,item);}
     const observe=list(m.capabilities?.observe),trigger=list(m.capabilities?.trigger);
     unique(observe,'capabilities.observe');unique(trigger,'capabilities.trigger');unique(list(m.javascript?.networkDomains),'javascript.networkDomains');
-    const session=sessionOutputs(m,observe);
+    if(m.capabilities?.folder==='read'){
+      if(!m.javascript)add('capabilities.folder','读取文件夹需要资源包脚本');
+      if(input.sessionOutputs===true&&!list(input.hostModules).includes('folder'))
+        warn('capabilities.folder','当前客户端未提供文件夹读取，其余功能可继续使用');
+    }
+    const plan=hostPlan(m,observe,trigger);
+    const session=sessionOutputs(m,observe,plan);
     for(const [path,field] of session)values.set(path,field);
     ui(m.ui,'resourcePackage',values);
     for(const path of observe)if(typeof path!=='string'||!path.startsWith('session.'))pattern(path,'qvmiPath','capabilities');
@@ -309,18 +400,23 @@ function run(input, c) {
       if(typeof path==='string'&&path.startsWith('session.'))add('capabilities.trigger','运行实例字段只允许订阅');
     }
     for(const path of trigger)if(typeof path==='string'&&mv.forbiddenTriggerPrefixes.some(p=>path.startsWith(p)))add('capabilities.trigger','网络和存储必须通过独立接口调用');
+    const skipped=new Set();
     unique(list(m.bindings).map(x=>x?.id),'bindings.id');
     for(const [i,b] of list(m.bindings).entries())if(object(b)) {
       const p=`bindings[${i}]`,r=mv.binding;
       if(typeof b.qu==='string'&&b.qu.startsWith('session.')){
         const field=session.get(b.qu);
-        if(!field||field.type!==b.quType)add(p,'运行实例字段未订阅或类型不匹配');
+        if(!plan.blocked.has(b.qu)&&(!field||field.type!==b.quType))add(p,'运行实例字段未订阅或类型不匹配');
       }
-      pattern(b.id,'identifier',`${p}.id`);if(!session.has(b.qu))pattern(b.qu,'qvmiPath',`${p}.qu`);
+      pattern(b.id,'identifier',`${p}.id`);if(!session.has(b.qu)&&!(plan.blocked.has(b.qu)&&b.qu.startsWith('session.')))pattern(b.qu,'qvmiPath',`${p}.qu`);
       const image=b.quType==='resource'&&list(r.resourceTargetTypes??['image']).includes(b.riveType);
       if(!image&&b.quType!=='object'&&b.quType!==b.riveType)add(p,'QVMI 与 Rive 类型不匹配');
-      if(['font','blob'].includes(b.riveType)&&!list(input.riveWritableResourceTypes).includes(b.riveType))add(`${p}.riveType`,'当前客户端未提供该资源属性的官方写入接口');
-      if(b.direction!=='fromRive'&&r.runtimeOperations?.[input.platform]?.[b.riveType]?.length===0)add(`${p}.riveType`,'当前官方运行时没有该属性的公开写入接口');
+      if((['font','blob'].includes(b.riveType)&&!list(input.riveWritableResourceTypes).includes(b.riveType))||
+         (b.direction!=='fromRive'&&r.runtimeOperations?.[input.platform]?.[b.riveType]?.length===0)){
+        const reason='当前客户端的官方运行时没有该属性的公开写入接口';
+        if(b.required===false){warn(p,reason+'，已跳过可选绑定');skipped.add(b);}
+        else add(p+'.riveType',reason);
+      }
       if((image||r.structuredRiveTypes.includes(b.riveType))&&b.direction!==r.resourceToImageDirection)add(`${p}.direction`,'资源属性或实例描述仅支持 toRive；List／View Model 的读取和逐项编辑请使用 qu.rive 的真实实例引用接口');
       if(!r.triggerTwoWayAllowed&&b.riveType==='trigger'&&b.direction==='twoWay')add(`${p}.direction`,'事件不允许双向状态同步');
       if(b.transform&&(b.quType!==r.transformSourceType||b.riveType!==r.transformTargetType||b.direction!==r.transformDirection))add(`${p}.transform`,'转换仅允许 number → number 的 toRive');
@@ -332,12 +428,15 @@ function run(input, c) {
     }
     unique(list(m.assets?.audio).map(x=>x?.id),'assets.audio.id');
     for(const [i,a] of list(m.assets?.audio).entries())if(object(a)){pattern(a.id,'identifier',`assets.audio[${i}].id`);if(a.loop&&a.usage!==mv.audio.loopUsage)add(`assets.audio[${i}].loop`,'仅音乐允许循环');}
-    const published=Object.entries(c.qvmi.observable).flatMap(([group,fields])=>fields.map(field=>`${group}.${field}`))
-      .filter(path=>!input.platform||!c.qvmi.availability[path]||c.qvmi.availability[path].includes(input.platform));
-    const matches=(path,paths)=>typeof path==='string'&&(path.endsWith('.*')?paths.some(x=>x.startsWith(path.slice(0,-1))):paths.includes(path));
-    const unavailable=c.compatibility.unavailablePublicCapabilities==='warn'?warn:add;
-    for(const path of observe)if(typeof path==='string'&&['system.','device.','app.theme.'].some(prefix=>path.startsWith(prefix))&&!matches(path,published))unavailable('capabilities.observe',`当前平台未提供 ${path}`);
-    for(const path of trigger)if(!matches(path,c.qvmi.triggers))unavailable('capabilities.trigger',`未提供 ${path}`);
+    if(input.sessionOutputs===true&&!errors.length){
+      m.bindings=list(m.bindings).filter(b=>!skipped.has(b)&&!plan.blocked.has(b.qu));
+      if(m.capabilities) {
+        const optional=plan.optional;
+        for(const path of plan.bound)if(typeof path==='string'&&plan.allowMissing(path)&&
+          /^(session|device|system|app\.theme)\./.test(path))optional.add(path);
+        if(optional.size)m.capabilities.optional=[...optional];
+      }
+    }
     for(const [i,a] of list(m.assets?.audio).entries())if(!safeResource(a?.file))add(`assets.audio[${i}].file`,'需要 assets/ 下的相对资源路径');
     if(!errors.length)m.ui=normalizeUI(m.ui);
     return m;

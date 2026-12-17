@@ -208,6 +208,16 @@ for (const type of ['image','font','blob','artboard']) {
   const errors=inspect(options).errors;
   if(platform==='android'&&type==='blob') assert.ok(errors.some(x=>x.includes('公开写入接口')));
   else assert.deepEqual(errors,[],`${platform} ${type}`);
+  if(type==='font'||type==='blob'){
+    const opt=structuredClone(manifest);
+    opt.bindings[0].required=false;
+    const checked=inspect({...options,sessionOutputs:true,hostModules:c.qvmi.hostCapabilities.modules,
+      source:JSON.stringify(opt),riveWritableResourceTypes:['image']});
+    assert.deepEqual(checked.errors,[]);
+    assert.ok(checked.warnings.some(x=>x.includes('可选绑定')));
+    assert.deepEqual(checked.document.bindings,[]);
+    assert.equal(opt.bindings.length,1);
+  }
   for(const direction of ['fromRive','twoWay']) {
    const reverse=structuredClone(manifest);reverse.bindings[0].direction=direction;
    assert.ok(inspect({...options,source:JSON.stringify(reverse)}).errors.some(x=>x.includes('toRive')));
@@ -388,6 +398,8 @@ console.log('PASS optional descriptions for all UI types: omitted/empty/blank/te
    qu.files.list();
    qu.files.read("sample", 1, 1);
    qu.files.remove("sample");
+   if(qu.capabilities.has("runtime.haptics.perform"))
+     await qu.capabilities.run("runtime.haptics.perform",()=>qu.viewModel.trigger("runtime.haptics.perform").fire({effect:"light"}));
    const status=qu.viewModel.boolean("system.battery.isPowerSaving");
    const audio="sample";
    await qu.viewModel.trigger("runtime.haptics.perform").fire({effect:"medium"});
@@ -408,9 +420,9 @@ console.log('PASS optional descriptions for all UI types: omitted/empty/blank/te
                  {id:'click',file:'assets/click.wav',usage:'effect',volume:1,loop:false}]}};
  const binding=(qu,type,i=0)=>({id:'Field'+i,qu,quType:type,rive:['Field'+i],riveType:type,
    direction:'toRive',mode:'latest',required:true});
- const run=(observe,bindings,platform='macos',sessionOutputs=true)=>inspect({kind:'manifest',platform,
+ const run=(observe,bindings,platform='macos',sessionOutputs=true)=>inspect({kind:'manifest',platform,hostModules:c.qvmi.hostCapabilities.modules,
   sessionOutputs,source:JSON.stringify({...sample,capabilities:{observe,trigger:[]},bindings})});
- const shared=Object.entries(groups).flatMap(([group,fields])=>Object.entries(fields).map(([name,type])=>[group+'.'+name,type]));
+ const shared=Object.entries(groups).filter(([group])=>group!=='session.folder').flatMap(([group,fields])=>Object.entries(fields).map(([name,type])=>[group+'.'+name,type]));
  for(const platform of ['ios','macos','android','harmony']){
    const fields=[...shared,...Object.entries(groups['session.audio']).map(([k,v])=>['session.tracks.intro-loop.'+k,v]),
     ['session.saved.score','number'],['session.response.displayName','string']];
@@ -434,7 +446,7 @@ console.log('PASS optional descriptions for all UI types: omitted/empty/blank/te
    assert.equal(result.document.values.find(v=>v.path==='session.files.maxBytes').defaultValue,c.resources.privateFileTotalBytes);
  }
  for (const [path,type] of Object.entries(c.qvmi.fieldTypes)) {
-   const result=run([path],[binding(path,type)]);
+   const result=run([path],[binding(path,type)],c.qvmi.availability[path]?.[0]);
    assert.deepEqual(result.errors,[],path+' '+JSON.stringify(result.errors));
  }
  const level='session.analysis.level';
@@ -442,6 +454,89 @@ console.log('PASS optional descriptions for all UI types: omitted/empty/blank/te
  assert.ok(run(['session.analysis.wave16'],[]).errors.length);
  assert.ok(run(['session.analysis.band8'],[]).errors.length);
  assert.ok(run([level],[{...binding(level,'number'),direction:'twoWay'}]).errors.length);
+ const folder='session.folder.authorized';
+ const withFolder=(mode,hostModules=c.qvmi.hostCapabilities.modules)=>inspect({kind:'manifest',platform:'android',
+   sessionOutputs:true,hostModules,source:JSON.stringify({...sample,javascript:{entry:'main.js',networkDomains:[]},
+    capabilities:{folder:mode,observe:[folder],trigger:[]},bindings:[{...binding(folder,'boolean'),required:false}]})});
+ const declared=withFolder('read');
+ assert.deepEqual(declared.errors,[]);
+ assert.equal(declared.document.values.find(v=>v.path===folder).defaultValue,false);
+ assert.equal(declared.document.values.find(v=>v.path===folder).writable,false);
+ assert.ok(withFolder('write').errors.length);
+ assert.ok(withFolder(true).errors.length);
+ assert.deepEqual(withFolder(undefined).document.bindings,[]);
+ const old=withFolder('read',[]);
+ assert.deepEqual(old.errors,[]);
+ assert.deepEqual(old.document.bindings,[]);
+ assert.ok(old.warnings.length);
+ for (const platform of ['ios','macos','android','harmony']) {
+   const manifest={...sample,javascript:{entry:'main.js',networkDomains:[]},bindings:[],
+     capabilities:{folder:'read',observe:[folder],trigger:[]}};
+   const checkFolder=(m,hostModules=[])=>inspect({kind:'manifest',platform,sessionOutputs:true,hostModules,source:JSON.stringify(m)});
+   const unsupported=checkFolder(manifest);
+   assert.deepEqual(unsupported.errors,[]);
+   assert.ok(unsupported.document.capabilities.optional.includes(folder));
+   assert.ok(!unsupported.document.values.some(v=>v.path===folder));
+   assert.ok(checkFolder({...manifest,javascript:undefined}).errors.length);
+   assert.ok(checkFolder({...manifest,bindings:[{...binding(folder,'boolean'),required:true}]}).errors.length);
+   const live=checkFolder(manifest,['folder']);
+   assert.deepEqual(live.errors,[]);
+   assert.equal(live.document.values.find(v=>v.path===folder).defaultValue,false);
+ }
+ console.log('PASS package read-only folder declaration, authorization output and missing module');
+ const modules=c.qvmi.hostCapabilities.modules;
+ const check=(platform,fields,bindings,hostModules,optional=[],trigger=[])=>inspect({kind:'manifest',platform,
+   hostModules,sessionOutputs:true,source:JSON.stringify({...sample,bindings,capabilities:{observe:fields,trigger,optional}})});
+ const opt={...binding('session.rive.frameRate','string',1),required:false};
+ const main=binding('session.audio.playing','boolean',2);
+ for(const platform of ['ios','macos','android','harmony']){
+   const mixed=check(platform,[main.qu,opt.qu],[main,opt],modules);
+   assert.deepEqual(mixed.errors,[]);
+   assert.equal(mixed.document.bindings.length,platform==='harmony'?2:1);
+   assert.equal(mixed.document.values.some(x=>x.path===opt.qu),platform==='harmony');
+   const badPath={...opt,qu:'session.bad/path'};
+   assert.ok(check(platform,['session.*'],[badPath],modules).errors.length);
+   const duplicate={...opt,id:'Mandatory',required:true};
+   assert.ok(check(platform,[opt.qu],[opt,duplicate],[]).errors.length);
+   const mismatch={...opt,qu:'device.ambientLight.normalized'};
+   assert.ok(check(platform,[mismatch.qu],[mismatch],modules).errors.length);
+   const wildcard=check(platform,['session.*'],[],modules);
+   assert.deepEqual(wildcard.errors,[]);
+   assert.ok(!wildcard.document.values.some(x=>x.path.startsWith('session.analysis.')));
+   const explicit=check(platform,['session.*'],[],modules,[level]);
+   assert.deepEqual(explicit.errors,[]);
+   assert.deepEqual(explicit.document.values.filter(x=>x.path.startsWith('session.analysis.')).map(x=>x.path),[level]);
+   const none=check(platform,['session.*'],[opt],[],['runtime.audio.play'],['runtime.audio.play']);
+   assert.deepEqual(none.errors,[]);
+   assert.equal(none.document.values.some(x=>x.path.startsWith('session.')),false);
+   assert.ok(check(platform,[],[],[],[],['runtime.audio.play']).errors.length);
+   const muted=check(platform,['session.*'],[main,{...binding(level,'number',3),required:false}],modules.filter(x=>x!=='analysis'));
+   assert.deepEqual(muted.errors,[]);
+   assert.deepEqual(muted.document.bindings.map(b=>b.id),[main.id]);
+   assert.ok(!muted.document.values.some(x=>x.path.startsWith('session.analysis.')));
+   const legacy=check(platform,['session.*'],[],undefined);
+   assert.deepEqual(legacy.errors,[]);
+   assert.ok(!legacy.document.values.some(x=>x.path.startsWith('session.window.')));
+   assert.ok(legacy.document.values.some(x=>x.path===main.qu));
+   assert.ok(check(platform,[level],[{...binding(level,'string'),required:false}],undefined).errors.length);
+   assert.deepEqual(check(platform,['session.saved.score'],[binding('session.saved.score','number')],undefined).errors,[]);
+   assert.ok(check(platform,[level],[binding(level,'number')],undefined).errors.length);
+   assert.deepEqual(check(platform,[level],[],undefined,[level]).errors,[]);
+   assert.deepEqual(check(platform,[],[],undefined,['runtime.haptics.perform'],['runtime.haptics.perform']).errors,[]);
+   assert.ok(check(platform,[main.qu],[main],modules,[main.qu]).errors.length);
+   assert.ok(check(platform,[],[],modules,['runtime.audio.play']).errors.length);
+   assert.ok(check(platform,[level],[{...binding(level,'string'),required:false}],modules).errors.length);
+   for(const key of modules) {
+     const missing=check(platform,['session.*'],[],modules.filter(v=>v!==key));
+     assert.deepEqual(missing.errors,[]);
+     assert.ok(!missing.document.values.some(x=>x.path.startsWith('session.'+key+'.')));
+   }
+ }
+ assert.ok(check('ios',[opt.qu],[{...opt,required:true}],modules).errors.length);
+ assert.ok(check('ios',[opt.qu],[{...opt,direction:'twoWay'}],modules).errors.length);
+ const light={...binding('device.ambientLight.normalized','number',4),required:false};
+ assert.deepEqual(check('ios',[light.qu],[light],modules).document.bindings,[]);
+ console.log('PASS optional capabilities, legacy modules, mandatory bindings, wildcard analysis isolation');
  const key='session.audio.progress',b=binding(key,'number');
  assert.equal(run([key],[b]).document.values.length,1);
  assert.equal(run([key],[b],'ios',false).document.values.length,0);

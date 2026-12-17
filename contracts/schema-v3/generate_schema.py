@@ -231,7 +231,7 @@ schema = obj({
                        "networkDomains": arr({"type": "string", "pattern": MV["patterns"]["networkDomain"]})},
                       ["entry", "networkDomains"]),
     "values": arr(value),
-    "capabilities": obj({"observe": arr(string), "trigger": arr({"type": "string", "pattern": "^runtime\\."})},
+    "capabilities": obj({"observe": arr(string), "optional": arr(string), "folder": {"const": "read"}, "trigger": arr({"type": "string", "pattern": "^runtime\\."})},
                         ["observe", "trigger"]),
     "bindings": arr(binding),
     "assets": obj({"audio": arr(audio)}, ["audio"]),

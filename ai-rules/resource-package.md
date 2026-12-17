@@ -27,3 +27,5 @@ Rive 高级操作先读取 `script.rive`：以当前播放器或独立对象的 
 不要为按钮、文字、布局或其他控件自动补充用途注释。空字符串和仅空白字符串不展示说明。
 
 可选 localization 使用 defaultLocale 和 translations（语言标签 → 文案键值表）。制作台可生成模板。按系统偏好匹配，缺项回退默认语言、原文。name、description、ui.<集合ID>.<控件ID>.label 等只改显示。自定义 strings.greeting 须提供默认译文。只读字符串 package.locale 和 package.i18n.greeting 供 JS 读取或 toRive，勿重复声明。旧包无需添加。
+
+外部文件夹遵循 `script.folder`。用户在资源包设置中独立授权和撤销。只读相对路径，处理读取中断，未授权时保留其余功能。

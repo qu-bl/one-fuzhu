@@ -23,6 +23,7 @@ const files = new Map();
 function handle(method, a) {
   operations.add(method);
   switch(method) {
+    case 'capabilities.query': return values.has(a[0]) || a[0]==='runtime.audio.play';
     case 'values.define': {
       const [path,type,v,options] = a; accessors.add(type);
       assert.match(path, /^[A-Za-z][A-Za-z0-9]*(?:[.-][A-Za-z0-9]+)*$/);
@@ -39,7 +40,9 @@ function handle(method, a) {
     case 'values.remove': values.delete(a[0]); return true;
     case 'values.observe': assert.ok(values.has(a[1]),a[1]); observers.set(a[0],{path:a[1]}); return true;
     case 'cancel': observers.delete(a[0]); return true;
-    case 'values.trigger': triggers.add(a[1]); emit(a[0],{ok:true,value:true}); return true;
+    case 'values.trigger':
+      if(a[2]?.audio==='missing-file')throw Error('decode failed');
+      triggers.add(a[1]); emit(a[0],{ok:true,value:true}); return true;
     case 'ui.declare': {
       const r=inspect({kind:'ui',context:'applicationScript',sets:a[0]});
       assert.deepEqual(r.errors,[]); assert.deepEqual(r.warnings,[]);
@@ -63,6 +66,12 @@ function handle(method, a) {
       assert.ok(currentUI.find(s => s.slot==='dialog').components.some(c=>c.id===a[1] && c.type==='group'),a[1]);
       emit(a[0],{ok:true,value:true}); return true;
     }
+    case 'folder.list':
+      assert.deepEqual(a.slice(1),['',0,100]);
+      emit(a[0],{ok:true,value:{entries:[{name:'a',isDirectory:false}],hasMore:false}}); return true;
+    case 'folder.read':
+      assert.deepEqual(a.slice(1),['a',1,2]);
+      emit(a[0],{ok:true,value:'AQI='}); return true;
     case 'files.list': return [...files].map(([name,data]) => ({name,size:data.length}));
     case 'files.write': files.set(a[0],Buffer.from(a[1],'base64')); return files.get(a[0]).length;
     case 'files.append': files.set(a[0],Buffer.concat([files.get(a[0])??Buffer.alloc(0),Buffer.from(a[1],'base64')])); return files.get(a[0]).length;
@@ -90,6 +99,7 @@ function handle(method, a) {
 }
 ctx=vm.createContext({
   defineQuScript(value){hooks=value;},
+  __hostOptional:['session.analysis.level','runtime.haptics.missing','runtime.audio.play'],
   __hostAccessorTypes:contract.script.valueAccessorTypes,
   __hostOptionFields:contract.script.operationOptionFields,
   __javaScriptRuntimeCall(method,args){
@@ -104,6 +114,34 @@ for (const [a, b] of [[{a:1},{a:'1'}], [[1,2],[2,1]], [{a:1},{b:1}], [{a:1},{a:1
 assert.equal(ctx.lab.errorText({toString(){return '原始错误说明';},stack:'invoke@runtime.js:7:38'}),'原始错误说明\ninvoke@runtime.js:7:38');
 assert.throws(() => ctx.lab.assertData({a:2},{a:1},'回读不同'), /预期：.*\n实际：/);
 for(const [path,type] of Object.entries(contract.qvmi.fieldTypes)) values.set(path,{type,value:type==='boolean'?false:type==='number'?1:type==='color'?'#6750A4':'test'});
+const caps = ctx.qu.capabilities;
+assert.equal(caps.has('folder.read'),false);
+const page=await ctx.qu.folder.list();
+assert.equal(page.entries[0].name,'a');
+assert.equal(page.hasMore,false);
+assert.deepEqual(Array.from(await ctx.qu.folder.read('a',1,2)),[1,2]);
+await assert.rejects(ctx.qu.folder.list('',0,257),/folder.invalid/);
+await assert.rejects(ctx.qu.folder.read('a',0,262145),/folder.invalid/);
+assert.equal(ctx.qu.folder.write,undefined);
+assert.equal(caps.has('system.lifecycle.isForeground'),true);
+assert.equal(caps.has('session.analysis.level'),false);
+const missing=ctx.qu.viewModel.number('session.analysis.level');
+assert.equal(missing.value,undefined);
+const count=observers.size;
+missing.observe(()=>assert.fail('absent provider emitted a value'))();
+assert.equal(observers.size,count);
+assert.equal(await ctx.qu.viewModel.trigger('runtime.haptics.missing').fire(),undefined);
+assert.equal(await ctx.qu.viewModel.trigger('runtime.audio.play').fire({audio:'missing-file'}),undefined);
+values.set('session.analysis.level',{type:'number',value:0});
+assert.equal(missing.value,0);
+values.delete('session.analysis.level');
+assert.equal(missing.value,undefined);
+assert.equal(triggers.size,0);
+assert.equal((await caps.run('session.analysis.level',()=>assert.fail('called missing module'))).reason,'unavailable');
+assert.equal((await caps.run('runtime.audio.play',async()=>{ throw new Error('decode'); })).reason,'failed');
+assert.equal((await caps.run('runtime.audio.play',()=>42)).value,42);
+assert.throws(()=>ctx.qu.viewModel.number('session.required.missing').value);
+assert.throws(()=>{ missing.value=1; });
 await hooks.onStart(ctx.qu);
 await Promise.resolve(); vm.runInContext('eventDeadline = 0;',ctx); hooks.onInterval();
 assert.equal(ctx.lab.results['事件/连续三次同值'].state,'通过');
