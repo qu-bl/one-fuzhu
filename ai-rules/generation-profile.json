@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contractVersion": "12.0.8",
+  "contractVersion": "12.0.9",
   "purpose": "模型生成前使用的精简索引；最终结果仍由宿主使用完整契约和 JSON Schema 校验。",
   "manifest": {
     "required": [
@@ -1977,6 +1977,9 @@
       "runtime.audio.seek": [
         "audio",
         "positionMs"
+      ],
+      "runtime.haptics.perform": [
+        "effect"
       ]
     },
     "sessionOutputs": {
@@ -1992,7 +1995,9 @@
           "loop": "boolean",
           "volume": "number",
           "downloaded": "boolean",
-          "completed": "trigger"
+          "completed": "trigger",
+          "paused": "boolean",
+          "state": "string"
         },
         "session.rive": {
           "ready": "boolean",
@@ -2001,7 +2006,14 @@
           "stateMachine": "string",
           "viewModel": "string",
           "instanceKind": "string",
-          "instance": "string"
+          "instance": "string",
+          "volume": "number",
+          "layoutScaleFactor": "number",
+          "paused": "boolean",
+          "active": "boolean",
+          "fit": "string",
+          "alignment": "string",
+          "settled": "trigger"
         },
         "session.package": {
           "id": "string",
@@ -2040,7 +2052,75 @@
           "socketEvent": "string",
           "socketBinary": "boolean",
           "socketCode": "number",
-          "socketChanged": "trigger"
+          "socketChanged": "trigger",
+          "inFlight": "number",
+          "elapsedMs": "number",
+          "transferredBytes": "number",
+          "totalBytes": "number",
+          "progress": "number",
+          "busy": "boolean",
+          "lengthKnown": "boolean",
+          "operation": "string",
+          "error": "string",
+          "started": "trigger"
+        },
+        "session.playback": {
+          "pending": "number",
+          "loading": "boolean",
+          "interrupted": "boolean",
+          "error": "string",
+          "failed": "trigger",
+          "interruption": "trigger"
+        },
+        "session.analysis": {
+          "level": "number",
+          "peak": "number",
+          "sampleRate": "number",
+          "band0": "number",
+          "band1": "number",
+          "band2": "number",
+          "band3": "number",
+          "band4": "number",
+          "band5": "number",
+          "band6": "number",
+          "band7": "number",
+          "wave0": "number",
+          "wave1": "number",
+          "wave2": "number",
+          "wave3": "number",
+          "wave4": "number",
+          "wave5": "number",
+          "wave6": "number",
+          "wave7": "number",
+          "wave8": "number",
+          "wave9": "number",
+          "wave10": "number",
+          "wave11": "number",
+          "wave12": "number",
+          "wave13": "number",
+          "wave14": "number",
+          "wave15": "number",
+          "available": "boolean"
+        },
+        "session.window": {
+          "width": "number",
+          "height": "number",
+          "density": "number",
+          "safeTop": "number",
+          "safeBottom": "number",
+          "safeLeft": "number",
+          "safeRight": "number",
+          "visible": "boolean",
+          "focused": "boolean",
+          "focusKnown": "boolean",
+          "safeAreaKnown": "boolean",
+          "visibilityKnown": "boolean",
+          "resized": "trigger"
+        },
+        "session.haptics": {
+          "accepted": "boolean",
+          "effect": "string",
+          "completed": "trigger"
         }
       },
       "track": "session.tracks.<assets.audio music id>.<session.audio field>; latest successfully started music is session.audio; stop selects previous loaded track or resets; downloads expose downloaded=true and empty id; effects excluded",
@@ -2057,11 +2137,17 @@
         "policy": "Explicit observe AND typed toRive binding only, no wildcard or write-back. Missing or incompatible values use neutral defaults; absent enum retains prior Rive selection. Color #RRGGBB or #AARRGGBB."
       },
       "events": [
+        "session.audio.completed",
+        "session.rive.settled",
         "session.files.changed",
         "session.storage.changed",
-        "session.audio.completed",
         "session.network.completed",
-        "session.network.socketChanged"
+        "session.network.socketChanged",
+        "session.network.started",
+        "session.playback.failed",
+        "session.playback.interruption",
+        "session.window.resized",
+        "session.haptics.completed"
       ],
       "response": {
         "path": "session.response.<exact top-level key>",
@@ -2076,15 +2162,70 @@
       },
       "harmonyRive": {
         "file": "string",
-        "active": "boolean",
-        "fit": "string",
-        "alignment": "string",
-        "layoutScaleFactor": "number",
         "frameRate": "string",
         "renderer": "string",
         "runtimeVersion": "string",
         "viewportWidth": "number",
         "viewportHeight": "number"
+      },
+      "networkPolicy": "Active HTTP count per session. Latest transfer event wins. Unknown length has lengthKnown=false. No headers, raw errors or URL are automatically published.",
+      "analysisPolicy": {
+        "input": "Current music. PCM decoded by the platform from the same local or downloaded file at current media time, before volume and output effects. No microphone or system mix. Unsupported sources have available=false.",
+        "level": "RMS and peak in 0..1. sampleRate in Hz. band0..7 are FFT amplitudes. wave0..15 are signed samples (-1..1).",
+        "bandEdgesHz": [
+          0,
+          125,
+          250,
+          500,
+          1000,
+          2000,
+          4000,
+          8000,
+          "Nyquist"
+        ]
+      },
+      "windowPolicy": "Canvas size and safe insets in logical points/dp/vp. Check Known flags for focus, visibility and insets. Visible does not imply exact occlusion. active is playback intent. paused is script pause. settled is state machine idle, not playback completion.",
+      "playbackPolicy": "audio.state is idle, playing, paused or ended. playback.pending counts play operations. Audio interruptions require a system notification."
+    },
+    "haptics": {
+      "effect": [
+        "light",
+        "medium",
+        "heavy",
+        "selection",
+        "success",
+        "warning",
+        "error"
+      ],
+      "result": "Boolean request acceptance. Unsupported effects return false. Never confirms physical vibration. Requires declared trigger.",
+      "platforms": {
+        "ios": [
+          "light",
+          "medium",
+          "heavy",
+          "selection",
+          "success",
+          "warning",
+          "error"
+        ],
+        "macos": [
+          "selection",
+          "medium"
+        ],
+        "android": [
+          "light",
+          "medium",
+          "heavy",
+          "selection"
+        ],
+        "harmony": [
+          "light",
+          "medium",
+          "heavy",
+          "success",
+          "warning",
+          "error"
+        ]
       }
     },
     "audioPlayback": {

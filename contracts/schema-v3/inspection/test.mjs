@@ -381,7 +381,7 @@ console.log('PASS optional descriptions for all UI types: omitted/empty/blank/te
 {
  const source=JSON.stringify({...minimal,preview:'preview.avif',
   javascript:{entry:'main.js',networkDomains:[]},
-  capabilities:{observe:['system.battery.isPowerSaving'],trigger:['runtime.audio.state','runtime.audio.seek']}});
+  capabilities:{observe:['system.battery.isPowerSaving'],trigger:['runtime.audio.state','runtime.audio.seek','runtime.haptics.perform']}});
  const script=`defineResourcePackage({async activate(qu){
    qu.files.write("sample", new Uint8Array([1]));
    qu.files.append("sample", new Uint8Array([2]));
@@ -390,6 +390,7 @@ console.log('PASS optional descriptions for all UI types: omitted/empty/blank/te
    qu.files.remove("sample");
    const status=qu.viewModel.boolean("system.battery.isPowerSaving");
    const audio="sample";
+   await qu.viewModel.trigger("runtime.haptics.perform").fire({effect:"medium"});
    const state=await qu.viewModel.trigger("runtime.audio.state").fire({audio});
    if(state.loaded) await qu.viewModel.trigger("runtime.audio.seek").fire({audio,positionMs:0});
  }});`;
@@ -424,12 +425,23 @@ console.log('PASS optional descriptions for all UI types: omitted/empty/blank/te
      if(type==='trigger')assert.ok(!('defaultValue' in v));
    }
    assert.equal(result.document.values.find(v=>v.path==='session.package.name').defaultValue,sample.name);
+   for (const path of ['session.audio.state','session.tracks.intro-loop.state'])
+     assert.equal(result.document.values.find(v=>v.path===path).defaultValue,'idle');
+   for (const path of ['session.analysis.available','session.playback.loading','session.window.focusKnown','session.haptics.accepted'])
+     assert.equal(result.document.values.find(v=>v.path===path).defaultValue,false);
+   for(const path of ['session.window.resized','session.rive.settled','session.playback.failed','session.network.started','session.haptics.completed'])
+     assert.equal(result.document.values.find(v=>v.path===path).type,'trigger');
    assert.equal(result.document.values.find(v=>v.path==='session.files.maxBytes').defaultValue,c.resources.privateFileTotalBytes);
  }
  for (const [path,type] of Object.entries(c.qvmi.fieldTypes)) {
    const result=run([path],[binding(path,type)]);
    assert.deepEqual(result.errors,[],path+' '+JSON.stringify(result.errors));
  }
+ const level='session.analysis.level';
+ assert.deepEqual(run([level],[binding(level,'number')]).document.values.map(v=>v.path),[level]);
+ assert.ok(run(['session.analysis.wave16'],[]).errors.length);
+ assert.ok(run(['session.analysis.band8'],[]).errors.length);
+ assert.ok(run([level],[{...binding(level,'number'),direction:'twoWay'}]).errors.length);
  const key='session.audio.progress',b=binding(key,'number');
  assert.equal(run([key],[b]).document.values.length,1);
  assert.equal(run([key],[b],'ios',false).document.values.length,0);

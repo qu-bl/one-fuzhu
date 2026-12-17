@@ -72,6 +72,7 @@ def build_profile():
         "qvmi": {
             "triggers": CONTRACT["qvmi"]["triggerPayloadFields"],
             "sessionOutputs": CONTRACT["qvmi"]["sessionOutputs"],
+            "haptics": CONTRACT["qvmi"]["haptics"],
             "audioPlayback": CONTRACT["qvmi"]["audioPlayback"],
             "lifecycle": CONTRACT["qvmi"]["lifecycle"],
             "fieldTypes": CONTRACT["qvmi"]["fieldTypes"],

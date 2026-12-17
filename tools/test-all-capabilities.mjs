@@ -114,7 +114,7 @@ const types=new Set(); function walk(nodes){for(const c of nodes){types.add(c.ty
 currentUI.forEach(s=>walk(s.components));
 assert.deepEqual([...types].sort(),Object.keys(contract.ui.typeFields).sort());
 for(const [k,v] of Object.entries({uploadUrl:'https://example.com/upload',socketUrl:'wss://example.com/socket',resource:'qjres://lab/test',resourceId:'test',audioId:'test',fontPath:'font',fontId:'font',artboard:'Test'})) ctx.lab.fields[k].value=v;
-for(const id of ['mutate','save','restore','sensors','stopSensors','request','download','stream','upload','socketOpen','socketSend','socketClose','notify','cancelNotify','alarm','cancelAlarm','logs','resources','rive','audio','readEditor','writeApp','writePackage','brand','restoreBrand','clearUI','clearStore',...['text','multiline','password','number','toggle','slider','choice','file'].map(k=>'dialog_'+k)]){
+for(const id of ['mutate','save','restore','sensors','stopSensors','request','download','stream','upload','socketOpen','socketSend','socketClose','notify','cancelNotify','alarm','cancelAlarm','haptic','logs','resources','rive','audio','readEditor','writeApp','writePackage','brand','restoreBrand','clearUI','clearStore',...['text','multiline','password','number','toggle','slider','choice','file'].map(k=>'dialog_'+k)]){
   if(id.startsWith('dialog_'))hooks.onInterval();
   await hooks.onUiAction(id,ctx.qu); await Promise.resolve();
 }

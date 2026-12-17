@@ -36,6 +36,17 @@ AI 生成请求还必须携带宿主实际加载的契约版本和哈希；与�
 
 云端规则规定可接受的声明和公开能力；原生层仍执行解压、Rive 绘制、音频、传感器、网络传输与权限请求。鸿蒙网络传输器在取得云端契约前使用启动安全限额，加载后切换为契约限额。[平台差异](DIFFERENCES.md)记录不能仅靠字段清单消除的能力和取值差异。
 
+## 12.0.9 实时数据与触觉反馈
+
+保留 schemaVersion 3。新增能力需要 12.0.9 规则和相应客户端。沿用下文的直接绑定写法，将具体字段放入 `capabilities.observe`，通过 `bindings` 的 `toRive` 连接同类型属性。事件用 trigger，读数用 number、boolean 或 string。每个运行实例独立发布。按需订阅，`session.*` 会同时开启音频分析。
+
+- `session.rive` 增加画板音量 volume、脚本暂停 paused、活动状态 active、fit、alignment、layoutScaleFactor 和状态机停止推进事件 settled。settled 不能用来判断动画播放完毕。
+- `session.window` 发布实际画布 width、height、density，所在窗口的 safeTop、safeBottom、safeLeft、safeRight，visible、focused 及 resized 事件。尺寸和边距为 pt、dp 或 vp。先检查 visibilityKnown、focusKnown 和 safeAreaKnown。可见性由系统视图提供，不表示精确遮挡比例。
+- `session.audio.state` 和 `session.tracks.<音乐ID>.state` 取 idle、playing、paused 或 ended。另可直接绑定 paused。`session.playback` 提供加载中的操作数 pending、loading、播放错误 error、failed 事件及系统中断状态 interrupted 和 interruption 事件。中断依赖系统回调。
+- `session.analysis` 按当前音乐的播放位置读取该文件解码后的 PCM。支持本地和已下载音乐，在音量和输出效果之前分析，不采集麦克风或设备混音。先检查 available。level 为均方根，peak 为峰值，sampleRate 为 Hz。band0 至 band7 为频段幅度，分界为 125、250、500、1000、2000、4000、8000 Hz，上限为采样率的一半。wave0 至 wave15 是有符号波形采样点。暂停或停止时清空读数。
+- `session.network` 提供 inFlight、busy、operation、elapsedMs、error 和 started、completed 事件。上传下载额外提供 transferredBytes、totalBytes、lengthKnown、progress。长度未知时只看字节数。并发计数按实例汇总，进度跟随最近上报的任务。不会自动公开 URL、请求头和原始错误正文。
+- 声明 `capabilities.trigger` 中的 `runtime.haptics.perform` 后，可调用 `await qu.viewModel.trigger("runtime.haptics.perform").fire({effect:"medium"})`。各端可用效果见 `qvmi.haptics.platforms`。不支持时返回 false，不用定时震动替代。`session.haptics.effect`、accepted 和 completed 分别表示请求类型、调用受理结果和请求处理完成事件，不保证设备实际震动。
+
 ## 12.0.8 通用宿主能力
 
 沿用 schemaVersion 3。旧资源包无需修改。使用下列新增接口前，设备需要同时具备对应的客户端实现和 12.0.8 或更高版本的共享规则。

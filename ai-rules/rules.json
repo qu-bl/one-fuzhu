@@ -13,18 +13,18 @@
     },
     {
       "name": "context-map.json",
-      "version": "2026.12.17.1218",
-      "sha256": "802586b4fde085e440e61b491e816d971b44b0af323a700734d68cd7fcfdbf30"
+      "version": "2026.12.17.1352",
+      "sha256": "887f2ed92e23e7789d4d0dbee3cf107b3db72c45d9619c11147516128dac67e0"
     },
     {
       "name": "examples.json",
-      "version": "2026.12.17.1218",
-      "sha256": "4acfe4237a03373117cfa8b6e9929fc8ce357378a36bab1f542d70265bbe3a82"
+      "version": "2026.12.17.1352",
+      "sha256": "71c1edc58e660dd7f0379bd2ab83c74a63618790bdaca6ea65504b0ad1a3f338"
     },
     {
       "name": "generation-profile.json",
-      "version": "2026.12.17.1331",
-      "sha256": "6b3591664133bf3c0f02bfe7adefd751f848dc02857d16276a17f6e80dfb1d01"
+      "version": "2026.12.17.1351",
+      "sha256": "fd4093d06a178fefcc966e12926064ddbcbc32e1497430d6d59aa2adff10def7"
     },
     {
       "name": "guidance.json",

@@ -239,6 +239,7 @@ function run(input, c) {
     const rules=c.qvmi.sessionOutputs, fields=new Map();
     if(!rules||!observe.some(p=>typeof p==='string'&&p.startsWith('session.')))return fields;
     const groups=rules.groups, defaults={
+      'session.audio':{state:'idle'},
       'session.package':{id:m.id,name:m.name,author:m.author,version:m.version,description:m.description,schemaVersion:m.schemaVersion,copyright:m.license?.copyright,license:m.license?.text},
       'session.files':{maxFiles:c.resources.privateFileCount,maxBytes:c.resources.privateFileTotalBytes,
         remainingBytes:c.resources.privateFileTotalBytes,chunkBytes:c.resources.privateFileChunkBytes},
@@ -254,7 +255,7 @@ function run(input, c) {
     for(const [group,types] of Object.entries(groups))addGroup(group,types,defaults[group]);
     if(input.platform==='harmony')addGroup('session.rive',rules.harmonyRive);
     for(const asset of list(m.assets?.audio))if(asset?.usage==='music'&&text(asset.id))
-      addGroup('session.tracks.'+asset.id,groups['session.audio'],{id:asset.id});
+      addGroup('session.tracks.'+asset.id,groups['session.audio'],{id:asset.id,state:'idle'});
     const keyed=p=>p.startsWith('session.saved.')||p.startsWith('session.response.');
     for(const b of list(m.bindings))if(typeof b?.qu==='string'&&keyed(b.qu)){
       const prefix=b.qu.startsWith('session.saved.')?'session.saved':'session.response';
