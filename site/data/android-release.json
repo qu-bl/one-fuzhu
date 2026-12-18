@@ -1,9 +1,9 @@
 {
-  "versionName": "1.0.33",
-  "versionCode": 75,
+  "versionName": "1.0.34",
+  "versionCode": 76,
   "minSdk": 33,
   "abi": "arm64-v8a",
-  "apkBytes": 17710410,
-  "apkSha256": "cfae0d38d56d1dd254cd4aae780aecbb3e5471bc97e28bf68a27ee73935d3d87",
+  "apkBytes": 17768578,
+  "apkSha256": "412250c4d2d342cef7e4a12b68c599838a26d720f726065ef8b24de088c09694",
   "signingCertificateSha256": "0b4975c3f3da4f1c1886dff97b959d1a4ddcbc99310fbc502484216b43a0cfd1"
 }
