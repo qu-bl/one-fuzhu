@@ -473,7 +473,7 @@ console.log('PASS optional descriptions for all UI types: omitted/empty/blank/te
    const manifest={...sample,javascript:{entry:'main.js',networkDomains:[]},bindings:[],
      capabilities:{folder:'read',observe:[folder],trigger:[]}};
    const checkFolder=(m,hostModules=[])=>inspect({kind:'manifest',platform,sessionOutputs:true,hostModules,source:JSON.stringify(m)});
-   const picker={id:'library',type:'button',label:'导入文件夹',action:'pickFolder',maxBytes:1024,
+   const picker={id:'library',type:'button',label:'导入文件夹',action:'pickFolder',
      bindings:{value:{path:'library',type:'resource',default:''}}};
    const inline={id:'files',title:'文件',presentation:'inline',components:[picker]};
    const dialog={...inline,presentation:'dialog',components:[{id:'content',type:'group',label:'内容',layout:'column',children:[picker]}]};
@@ -487,7 +487,10 @@ console.log('PASS optional descriptions for all UI types: omitted/empty/blank/te
      assert.deepEqual(checkFolder({...manifest,ui:[set]}).errors,[]);
      assert.ok(checkFolder({...manifest,ui:[set],capabilities:{observe:[],trigger:[]}}).errors.some(e=>e.includes('capabilities.folder')));
    }
-   for (const bad of [{maxBytes:0},{maxBytes:undefined},{bindings:undefined},{acceptedFileExtensions:['.txt']}])
+   for (const maxBytes of [0,1024])
+     assert.deepEqual(checkFolder({...manifest,ui:[{...inline,components:[{...picker,maxBytes}]}]}).errors,[]);
+   assert.ok(checkFolder({...manifest,ui:[{...inline,components:[{...picker,action:'pickFile'}]}]}).errors.length);
+   for (const bad of [{maxBytes:-1},{bindings:undefined},{acceptedFileExtensions:['.txt']}])
      assert.ok(checkFolder({...manifest,ui:[{...inline,components:[{...picker,...bad}]}]}).errors.length);
    assert.ok(inspect({kind:'ui',context:'applicationScript',sets:{...dialog,slot:'dialog'}}).errors.some(e=>e.includes('capabilities.folder')));
    const unsupported=checkFolder(manifest);

@@ -150,9 +150,8 @@ for component_type, fields in CONTRACT["ui"]["typeFields"].items():
         picker_rule = {
             "if": {"properties": {"action": {"enum": semantics["buttonValueActions"]}}, "required": ["action"]},
             "then": {
-                "required": ["maxBytes", "bindings"],
+                "required": ["bindings"],
                 "properties": {
-                    "maxBytes": {"type": "integer", "minimum": semantics["maxBytesMinimum"]},
                     "bindings": {
                         "required": ["value"],
                         "properties": {"value": {
@@ -162,11 +161,18 @@ for component_type, fields in CONTRACT["ui"]["typeFields"].items():
                 },
             },
         }
+        file_rule = {
+            "if": {"properties": {"action": {"const": "pickFile"}}, "required": ["action"]},
+            "then": {
+                "required": ["maxBytes"],
+                "properties": {"maxBytes": {"type": "integer", "minimum": semantics["maxBytesMinimum"]}},
+            },
+        }
         folder_rule = {
             "if": {"properties": {"action": {"const": "pickFolder"}}, "required": ["action"]},
             "then": {"not": {"required": ["acceptedFileExtensions"]}},
         }
-        variant.setdefault("allOf", []).extend([emit_rule, picker_rule, folder_rule])
+        variant.setdefault("allOf", []).extend([emit_rule, picker_rule, file_rule, folder_rule])
     disallowed_known = sorted(set(ui_properties) - set(allowed))
     variant["propertyNames"] = {"not": {"enum": disallowed_known}}
     variants.append(variant)

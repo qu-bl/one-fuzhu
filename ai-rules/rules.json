@@ -13,18 +13,18 @@
     },
     {
       "name": "context-map.json",
-      "version": "2026.12.17.2054",
-      "sha256": "f561894d50def18a685be5d5bca306bc5f056fe9049982c805d094e8988bf12c"
+      "version": "2026.12.18.1202",
+      "sha256": "a0a12d8a607e55c45cbc3fc8f2a293dd8cb7aa7808642a5417b034e9d3a36e77"
     },
     {
       "name": "examples.json",
-      "version": "2026.12.17.2054",
-      "sha256": "83319b28ea184f3270375eb46825ea88012995613f2f7de524424649318a6040"
+      "version": "2026.12.18.1202",
+      "sha256": "dfa766953931ea2eb3ad82a946343334ea6f4cd7a3b7fcff70b924c9248322de"
     },
     {
       "name": "generation-profile.json",
-      "version": "2026.12.17.2054",
-      "sha256": "c4ae1f10b6c7d32d6406d828d1ef0d6240c46f6e88fb30f6616cfbf6bc2acd2f"
+      "version": "2026.12.18.1202",
+      "sha256": "6e46b6afae9b635a0200536c21560ce7cbee0855bdefd7dd60d323d34fb7248a"
     },
     {
       "name": "guidance.json",
@@ -33,8 +33,8 @@
     },
     {
       "name": "resource-package.md",
-      "version": "2026.12.17.2054",
-      "sha256": "896a58f4f25e6357ac31448dd14101810cecf2ed5e392d6cb0739c97238a58ee"
+      "version": "2026.12.18.1202",
+      "sha256": "e7509ffa215a7745551d1d8d784ef18d53698c117d47335d7a92e608c966d763"
     },
     {
       "name": "sources.json",

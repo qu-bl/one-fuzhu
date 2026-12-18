@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contractVersion": "12.0.12",
+  "contractVersion": "12.0.13",
   "purpose": "模型生成前使用的精简索引；最终结果仍由宿主使用完整契约和 JSON Schema 校验。",
   "manifest": {
     "required": [
@@ -360,7 +360,7 @@
         "id": "file-button-value-binding",
         "when": {
           "type": "button",
-          "valueControl": true
+          "action": "pickFile"
         },
         "required": [
           "maxBytes"
@@ -724,17 +724,16 @@
       "declaration": {
         "folder": "read"
       },
-      "scope": "Optional, resource package with JavaScript and capabilities.folder=\"read\" only. One read-only local copy per package on this device, tied to its script and network domains. No source paths, URIs, persistent access, links, writes, or JS/CLI picker requests.",
-      "availability": "qu.capabilities.has(\"folder.read\") and qu.capabilities.has(\"folder.list\"). session.folder.authorized indicates availability of the private copy. Observe the button value to detect replacements. Older clients may only provide external access.",
-      "list": "await qu.folder.list(path=\"\", offset=0, limit=100) -> {entries:[{name,isDirectory}],hasMore}. Nonrecursive. Empty path means imported root.",
-      "read": "await qu.folder.read(path, offset=0, length=262144) -> Uint8Array. Byte ranges. Empty at EOF. Rejects unavailable, inaccessible or invalid paths. Handle rejection or use qu.capabilities.run.",
+      "scope": "Optional. Resource package with JavaScript and capabilities.folder=\"read\". Private read-only copies on this device, isolated by package, script and network domains. No source paths, URIs, persistent external access, links, writes or JS/CLI picker requests.",
+      "availability": "qu.capabilities.has(\"folder.read\") and qu.capabilities.has(\"folder.list\"). session.folder.authorized indicates at least one imported directory. Observe the button value to detect collection changes.",
+      "list": "await qu.folder.list(path=\"\", offset=0, limit=100) -> {entries:[{name,isDirectory}],hasMore}. Empty path lists imported folder names. Pass a folder name or a nested relative path to list children. Offsets are nonnegative safe integers. Paginate using hasMore.",
+      "read": "await qu.folder.read(\"Music/track.mp3\", offset=0, length=262144) -> Uint8Array. Byte ranges from a private copy. Empty at EOF. Reject unavailable or unsafe paths. Handle rejection or use qu.capabilities.run.",
       "limits": {
         "maxEntries": 256,
         "maxBytes": 262144,
-        "maxOffset": 2147483647,
-        "maxPathBytes": 1024
+        "maxOffset": 9007199254740991
       },
-      "import": "Declare a button with action=\"pickFolder\" in package UI (inline or inside a dialog group). User selection recursively imports files and directories. maxBytes caps the combined bytes, also bounded by archive maxTotalBytes. No acceptedFileExtensions. Publish a fresh opaque resource value to bindings.value on success, empty string on removal. Cancellation or failure retains the previous copy. Reimport to refresh. The source remains unchanged."
+      "import": "Use a pickFolder button with bindings.value of type resource. Each selection appends directories to one merged root. Same names get suffixes (2), (3), etc. No file count or aggregate size cap from the app. Streaming copy requires sufficient local space. Ignore legacy maxBytes for pickFolder. No acceptedFileExtensions. Publish a fresh opaque token after success or individual removal, empty string after last removal. Cancellation or failure keeps existing copies. The source is never read again unless explicitly selected."
     },
     "riveInstanceReferences": {
       "root": "qu.rive.viewModelInstance()",

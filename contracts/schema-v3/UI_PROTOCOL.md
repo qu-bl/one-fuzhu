@@ -92,7 +92,7 @@
 | `slider` | 仅 `number`；必须满足 `min < max`、`step > 0`、`step <= max - min` |
 | `input` | `text/multiline/password` 对应 `string`；`number` 对应 `number` |
 | `choice` | `string/enum/resource` 自动使用单选；`list` 自动使用多选 |
-| 文件与文件夹按钮 | 仅 `resource`，且 `maxBytes` 为正数 |
+| 文件与文件夹按钮 | 仅 `resource`，仅 `pickFile` 必须提供正整数 `maxBytes` |
 
 `choice` 不再声明选择数量。宿主仅根据绑定类型选择原生单选或多选组件。
 
@@ -123,7 +123,7 @@
 | `pickFile` | 打开系统原生文件选择器，把结果写入 `resource` 值绑定 |
 | `pickFolder` | 打开系统文件夹选择器，递归复制到当前包的本机目录，成功后给 `resource` 绑定写入新的不透明标识 |
 
-两种按钮都支持常驻 UI 和组合弹窗。仅 `pickFile` 可用 `acceptedFileExtensions`。文件夹按钮仅供声明 `capabilities.folder="read"` 的带脚本资源包使用，`maxBytes` 限制整份副本，受宿主 `maxTotalBytes` 上限约束。取消或失败不改变当前副本与绑定值。移除副本时给发起操作的按钮绑定写入空字符串。每个包共用一份本机副本，使用 `qu.folder.list/read` 读取。见 [导入示例](README.md)。
+两种按钮都支持常驻 UI 和组合弹窗。仅 `pickFile` 可用 `acceptedFileExtensions`。文件夹按钮仅供声明 `capabilities.folder="read"` 的带脚本资源包使用，忽略旧版的 `maxBytes`。文件夹按名称追加到本机合并根目录，重名自动加序号。取消或失败不改变已有副本和按钮值。导入和单独移除成功后更新发起按钮的标识，移除最后一个时写入空字符串。各入口共用 `qu.folder.list/read` 读取本包副本。见 [导入示例](README.md)。
 
 ## UI 集合
 

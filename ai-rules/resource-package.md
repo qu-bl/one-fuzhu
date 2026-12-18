@@ -28,4 +28,4 @@ Rive 高级操作先读取 `script.rive`：以当前播放器或独立对象的 
 
 可选 localization 使用 defaultLocale 和 translations（语言标签 → 文案键值表）。制作台可生成模板。按系统偏好匹配，缺项回退默认语言、原文。name、description、ui.<集合ID>.<控件ID>.label 等只改显示。自定义 strings.greeting 须提供默认译文。只读字符串 package.locale 和 package.i18n.greeting 供 JS 读取或 toRive，勿重复声明。旧包无需添加。
 
-文件夹按 `script.folder` 用动态按钮 `pickFolder` 导入。只读本机副本，未导入时其余功能可用。
+用 `pickFolder` 追加本机副本，按文件夹名读取。见 `script.folder`。

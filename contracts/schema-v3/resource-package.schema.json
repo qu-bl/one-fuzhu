@@ -1836,14 +1836,9 @@
               },
               "then": {
                 "required": [
-                  "maxBytes",
                   "bindings"
                 ],
                 "properties": {
-                  "maxBytes": {
-                    "type": "integer",
-                    "minimum": 1
-                  },
                   "bindings": {
                     "required": [
                       "value"
@@ -1859,6 +1854,29 @@
                         }
                       }
                     }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "action": {
+                    "const": "pickFile"
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              },
+              "then": {
+                "required": [
+                  "maxBytes"
+                ],
+                "properties": {
+                  "maxBytes": {
+                    "type": "integer",
+                    "minimum": 1
                   }
                 }
               }

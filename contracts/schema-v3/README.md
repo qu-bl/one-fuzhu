@@ -36,9 +36,9 @@ AI 生成请求还必须携带宿主实际加载的契约版本和哈希；与�
 
 云端规则规定可接受的声明和公开能力；原生层仍执行解压、Rive 绘制、音频、传感器、网络传输与权限请求。鸿蒙网络传输器在取得云端契约前使用启动安全限额，加载后切换为契约限额。[平台差异](DIFFERENCES.md)记录不能仅靠字段清单消除的能力和取值差异。
 
-## 12.0.12 从动态 UI 导入文件夹
+## 12.0.13 从动态 UI 导入文件夹
 
-有 JS 的资源包可在清单的 `capabilities` 中添加 `"folder": "read"`，然后在常驻 UI 或组合弹窗中自行放置按钮。通用设置名片不附加入口。下例允许一次导入总计不超过 64 MiB 的文件。
+有 JS 的资源包可在清单的 `capabilities` 中添加 `"folder": "read"`，然后在常驻 UI 或组合弹窗中自行放置按钮。通用设置名片不附加入口。同一个资源包的所有导入按钮共用本机目录。
 
 ```json
 {
@@ -46,34 +46,36 @@ AI 生成请求还必须携带宿主实际加载的契约版本和哈希；与�
   "type": "button",
   "action": "pickFolder",
   "label": "导入文件夹",
-  "maxBytes": 67108864,
   "bindings": { "value": { "path": "library", "type": "resource", "default": "" } }
 }
 ```
 
-用户点按钮后，系统选择器只为本次导入提供访问。宿主保留子目录结构，复制完成后才替换当前包在本机的副本。每个资源包有一份独立副本，多个入口操作同一份。取消、读取失败或超过总大小限制时保留原副本。移除只清理本机副本，外部原文件保持不变。重启后从本机读取，外部文件改动后需手动重新导入。
+每次通过系统选择器追加文件夹，支持多选的平台可以一次选择多个。复制完成后才将整批目录加入当前资源包。比如导入「音乐」和「照片」，根目录里就有这两个文件夹，再导入同名目录会得到「音乐 (2)」。旧版已导入的副本以原文件夹名出现在根目录，旧脚本需要从根目录列出名称再读取子路径。
 
-按钮成功时给 `package.ui.library` 写入新的不透明标识，移除时写入空字符串。用它监听重复导入，读取文件请用以下接口。脚本与 CLI 都不能唤起目录选择器。未导入或设备不支持时应继续运行其余功能。
+导入不限制文件总数、总容量或类型，受系统可用空间和访问权限约束。旧按钮的 `maxBytes` 不再限制文件夹。取消、读取失败或空间不足保留已有副本。重启只读本机副本，移动或删除外部目录不会影响它。导入或移除后，操作按钮的 `resource` 绑定得到新的不透明标识，移除最后一份时清空。外部文件始终不受影响。
 
 ```js
 if (qu.capabilities.has("folder.list")) {
   try {
     const { entries } = await qu.folder.list()
-    const file = entries.find(entry => !entry.isDirectory)
-    if (file) {
-      const bytes = await qu.folder.read(file.name, 0, 4096)
-      // 在这里处理 Uint8Array 数据。
+    for (const folder of entries) {
+      const page = await qu.folder.list(folder.name)
+      const file = page.entries.find(item => !item.isDirectory)
+      if (file) {
+        const bytes = await qu.folder.read(folder.name + "/" + file.name, 0, 4096)
+        console.log(bytes.length)
+      }
     }
   } catch (error) {
-    // 读取过程中副本可能被替换或移除。
+    console.log(String(error))
   }
 }
 ```
 
 - `qu.folder.list(path = "", offset = 0, limit = 100)` 异步返回 `{ entries: [{ name, isDirectory }], hasMore }`。每页最多 256 项。下一页的 offset 累加已读项数。
-- `qu.folder.read(path, offset = 0, length = 262144)` 从指定字节位置读取，单次最多 256 KiB，文件结束后返回空数组。两种 offset 都是 0 到 2147483647 的整数。
-- 路径从本机副本的根目录起算，以 `/` 分隔，UTF-8 长度最多 1024 字节。禁止绝对路径、空路径段、`.`、`..`、反斜杠、冒号、空字符和符号链接。只有列举根目录时可传空字符串。没有写入、删除和重命名接口。
-- 在 `capabilities.observe` 中加入 `session.folder.authorized`，可直接绑定 Rive 布尔属性或监听本机副本是否可读。JS 可用 `qu.capabilities.has("folder.read")` 检查。替换副本时布尔值可能保持为真。
+- `qu.folder.read(path, offset = 0, length = 262144)` 从指定字节位置读取，单次最多 256 KiB，文件结束后返回空数组。两种 offset 都是 0 到 9007199254740991 的整数。
+- 路径从本机副本的根目录起算，以 `/` 分隔。禁止绝对路径、空路径段、`.`、`..`、反斜杠、冒号、空字符和符号链接。只有列举根目录时可传空字符串。没有写入、删除和重命名接口。
+- 在 `capabilities.observe` 中加入 `session.folder.authorized`，可直接绑定 Rive 布尔属性或监听本机副本是否可读。JS 可用 `qu.capabilities.has("folder.read")` 检查。追加和部分移除时仍为真，可监听按钮绑定刷新列表。
 - 副本按资源包、脚本内容及网络域名范围隔离。更换脚本或域名后需重新导入。旧版只声明了 `folder: "read"` 的包仍可加载，原授权不会自动复制外部文件，需补充按钮后由用户重新选择。
 
 ## 12.0.10 可选能力与按需加载

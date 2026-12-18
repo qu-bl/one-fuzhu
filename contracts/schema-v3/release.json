@@ -1,8 +1,8 @@
 {
-  "contractVersion": "12.0.12",
+  "contractVersion": "12.0.13",
   "schemaVersion": 3,
   "files": {
-    "contract.json": "e9c718c6be54ea28cc57b1176f6ca04057f1e2aabc7ec32a78fa542476b7b5e4",
-    "resource-package.schema.json": "b2f0bdf1d1d2b2dae7972cc9298d2b80b27763dec7f58862f4796fb55373419e"
+    "contract.json": "d509651728dbeb685bedef52c2c205a199f4041633dcef26b03f01cb23d360a5",
+    "resource-package.schema.json": "79fe204b9f1c7d823c0e81799c8d01043d368bb4a984e6137efb934b20cfc401"
   }
 }
