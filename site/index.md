@@ -163,6 +163,7 @@ Rive 擅长实时矢量动画、状态机和数据驱动视觉，JavaScript 擅�
 
 ## 作品与项目
 
+- [花市初见 · 双狮采青](https://qu-bl.github.io/one-fuzhu/site/cases/huashi-chujian-lion-dance.html)：指尖一划，两只醒狮就探头看你。49 种双狮配色，花市从晨光亮到夜灯。（Android、Apple）
 - [RIVE中文系列课程](https://qu-bl.github.io/one-fuzhu/site/cases/image-binding-cards.html)：rive101系列官方课，中文译制版（Apple、Android、HarmonyOS）
 
 ## 页面
