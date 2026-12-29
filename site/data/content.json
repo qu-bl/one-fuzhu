@@ -157,6 +157,35 @@
   ],
   "cards": [
     {
+      "id": "huashi-chujian-lion-dance",
+      "name": "花市初见 · 双狮采青",
+      "summary": "指尖一划，两只醒狮就探头看你。49 种双狮配色，花市从晨光亮到夜灯。",
+      "cover": "./assets/cover-huashi-chujian-lion-dance.avif",
+      "category": "壁纸",
+      "partnerName": "官方",
+      "platforms": [
+        "Android",
+        "Apple"
+      ],
+      "tags": [
+        "动态壁纸",
+        "醒狮",
+        "互动"
+      ],
+      "visible": true,
+      "featured": true,
+      "details": "把两只醒狮放在桌面上。你的手指从画面掠过，它们会追着看，转头时白须还会慢一拍。两只狮子各有七种颜色，可以搭出 49 种组合。花市会随时间换光，也能手动切换天气氛围。\n\n手机版、平板、笔记本和超宽屏采用不同构图。Android 版已真机验证，支持亮屏苏醒和解锁行礼；这两项不作为桌面端功能承诺。\n\n使用方式：Android、macOS 和 Linux 使用千机百变；Windows 使用 Wallpaper Engine。各端的版本和获取方式，可通过下方的千机百变官方交流群咨询。",
+      "access": {
+        "items": [
+          {
+            "platform": "qq",
+            "label": "咨询壁纸获取方式",
+            "url": "https://qm.qq.com/q/cARWUthgDC"
+          }
+        ]
+      }
+    },
+    {
       "id": "card-1793449583904",
       "name": "荷塘专注壁纸",
       "summary": "24h颜色变化，天气变化，可设置为壁纸。",
