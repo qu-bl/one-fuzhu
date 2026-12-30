@@ -8,6 +8,8 @@
 
 使用方式：Android、macOS 和 Linux 使用千机百变；Windows 使用 Wallpaper Engine。各端的版本和获取方式，可通过下方的千机百变官方交流群咨询。
 
+[咨询壁纸获取方式](<https://qm.qq.com/q/cARWUthgDC>)
+
 - 关键词：动态壁纸、醒狮、互动
 - 分类：壁纸　·　伙伴：官方
 
