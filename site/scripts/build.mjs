@@ -49,6 +49,22 @@ function caseUrl(w) {
 
 // ---------- 作品独立页 ----------
 
+// 独立案例页复用首页卡片已公开的、明确标注的 HTTPS 获取方式。
+function caseLinks(w) {
+  return (w.access?.items || []).flatMap((item) => {
+    const label = typeof item.label === "string" ? item.label.trim() : "";
+    if (!label || typeof item.url !== "string") return [];
+    try {
+      const url = new URL(item.url);
+      return url.protocol === "https:" && !url.username && !url.password
+        ? [{ label, url: url.href }]
+        : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
 function caseHTML(w) {
   const url = caseUrl(w);
   const tags = (w.tags || []).join("、");
@@ -105,6 +121,7 @@ function caseHTML(w) {
       <h1>${esc(w.name)}</h1>
       <p>${esc(w.summary)}</p>
       <p>${esc(w.details || w.summary)}</p>
+      ${caseLinks(w).map(({ label, url }) => `<p><a href="${esc(url)}">${esc(label)}</a></p>`).join("\n      ")}
       ${tags ? `<p>关键词：${esc(tags)}</p>` : ""}
       <p>分类：${esc(w.category || "")}　·　伙伴：${esc(w.partnerName || "")}</p>
     </article>
@@ -120,6 +137,8 @@ function caseMD(w) {
 ${w.summary}
 
 ${w.details || w.summary}
+
+${caseLinks(w).map(({ label, url }) => `[${label.replace(/[\[\]\\]/g, (ch) => "\\" + ch)}](<${url.replace(/>/g, "%3E")}>)`).join("\n\n")}
 
 - 关键词：${(w.tags || []).join("、") || "-"}
 - 分类：${w.category || "-"}　·　伙伴：${w.partnerName || "-"}
